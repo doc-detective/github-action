@@ -121,3 +121,38 @@ jobs:
           create_issue_on_fail: true
           issue_mentions: doc-sentinel,claude
           issue_prompt: "Investigate the failures and suggest fixes"
+
+  comment-on-pr:
+    # A fork's pull request gets a read-only token, so it gets no comment.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+    name: Comment on the pull request
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run Doc Detective
+        uses: ./
+        id: dd
+        with:
+          config: ./artifacts/.doc-detective.json
+          input: ./artifacts/doc-content-inline-tests.md
+
+      - name: Assert one comment for this job and matrix leg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.dd.outputs.comment_url }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          test -n "$URL" || { echo "Expected the action to set comment_url."; exit 1; }
+          count=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("## Doc Detective results: `comment-on-pr (ubuntu-latest)`")))] | length' \
+            | awk '{ s += $1 } END { print s }')
+          test "$count" = 1 || { echo "Expected one comment for this job, found $count."; exit 1; }

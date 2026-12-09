@@ -119,9 +119,13 @@ inputs:
     description: "Deprecated: use `issue_prompt`."
     required: false
   token:
-    description: The GitHub token to use for creating issues. Defaults to the token already available to the GitHub Action workflow. Only set this if you want to override the default token.
+    description: The GitHub token the action creates issues, pull requests, and pull request comments with. Defaults to the token already available to the GitHub Action workflow. Only set this if you want to override the default token.
     required: false
     default: ${{ github.token }}
+  matrix:
+    description: Set by the action, to give each matrix leg its own pull request comment. Don't set it, except to tell apart two calls of one reusable workflow from the same workflow.
+    required: false
+    default: ${{ toJSON(matrix) }}
 outputs:
   results:
     description: JSON-formatted results of the command.
@@ -129,6 +133,8 @@ outputs:
     description: JSON-formatted comparison with the earlier run, with the run compared against and counts of `new`, `existing`, and `fixed` failures. Empty when the run wasn't compared.
   issue_url:
     description: URL of the created or updated GitHub issue. Only set if `create_issue_on_fail` is "true" and a test failed.
+  comment_url:
+    description: URL of the created or updated pull request comment with the results. Only set on pull request events when the token can write to pull requests.
   pull_request_url:
     description: URL of the created or updated pull request. Only set if `create_pr_on_change` is "true" and files changed.
 runs:
