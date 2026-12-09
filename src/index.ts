@@ -165,7 +165,7 @@ async function main(): Promise<void> {
       cwd,
     }).catch(async (error) => {
       // So the comment doesn't keep showing an earlier run's results.
-      await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit. See the workflow run.");
+      await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
       throw error;
     });
     core.setOutput("results", results);

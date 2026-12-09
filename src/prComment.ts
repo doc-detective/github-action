@@ -111,7 +111,7 @@ export function resultsCommentId(env: Env, matrix: string): string {
   return `results-${crypto.createHash("sha256").update(key).digest("hex").slice(0, 12)}`;
 }
 
-/** Text in an inline code span, which can't be broken out of. */
+/** Text in an inline code span. A backtick would end the span, so it becomes `'`. */
 const codeSpan = (text: string) => `\`${text.replace(/`/g, "'").replace(/\s+/g, " ").trim()}\``;
 
 /**

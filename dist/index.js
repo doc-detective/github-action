@@ -82051,7 +82051,7 @@ async function main() {
       outputPath,
       cwd
     }).catch(async (error2) => {
-      await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit. See the workflow run.");
+      await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
       throw error2;
     });
     setOutput("results", results);
