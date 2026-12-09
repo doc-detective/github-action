@@ -78,6 +78,8 @@ export async function upsertComment({
     after = comments?.pageInfo.hasNextPage ? comments.pageInfo.endCursor : null;
   } while (!existing && after);
 
+  // ponytail: two runs that both find no comment create two, and later runs update only the first.
+  // Rare (both must finish their first run within seconds); a lock would need a second API.
   const text = `${marker(id, run)}\n${body}`;
   if (existing) {
     if (Number(existing.body.match(MARKER)![2]) > run) return undefined;
