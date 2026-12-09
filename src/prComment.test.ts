@@ -173,13 +173,14 @@ test("commentProblem: no write access is info, anything else warns", () => {
   assert.equal(commentProblem(denied, false)[0], "info");
   assert.match(commentProblem(denied, false)[1], /pull-requests: write/);
   assert.equal(commentProblem({ message: "x", errors: [{ type: "FORBIDDEN" }] }, false)[0], "info");
+  assert.equal(commentProblem(Object.assign(new Error("Resource not accessible by personal access token"), { status: 403 }), false)[0], "info");
   const locked = Object.assign(new Error("Unable to create comment because issue is locked."), { status: 403 });
   assert.deepEqual(commentProblem(locked, false), [
     "warning",
     "Couldn't comment on the pull request: Unable to create comment because issue is locked.",
   ]);
   assert.equal(commentProblem(new Error("boom"), false)[0], "warning");
-  for (const message of ["API rate limit exceeded for installation", "You have exceeded a secondary rate limit"]) {
+  for (const message of ["API rate limit exceeded for installation", "You have exceeded a secondary rate limit", "You have triggered an abuse detection mechanism"]) {
     assert.equal(commentProblem(Object.assign(new Error(message), { status: 403 }), false)[0], "warning");
   }
 });
