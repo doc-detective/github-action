@@ -27,6 +27,40 @@ The action outputs the results of the command as a JSON-formatted string that yo
 
 **Note:** On Linux runners, Chrome and Firefox contexts run headless when there's no display. Doc Detective records headless Chrome, but not headless Firefox. To run headed or record Firefox, install Xvfb, or use a macOS or Windows runner.
 
+## Comment on pull requests
+
+On a pull request, the action posts the run's results as a comment, and each later run updates that comment instead of adding another. To turn this on, give the job `pull-requests: write`:
+
+```yaml
+name: doc-detective
+on: [pull_request]
+
+jobs:
+  doc-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: doc-detective/github-action@v2
+```
+
+The comment holds the summary Doc Detective writes to the run folder, `testResults.md`: the verdict, the counts, the failures, and collapsed lists of warnings and skips. When the run compared its results with an earlier run, failures are marked `[new]` or `[already failing]`, as [`compare_to`](#compare_to-default-previous) describes. Below the summary are the commit the run tested and a link to the workflow run. If the run wrote no summary, the comment says how the run ended instead. That happens when no tests ran, or when your config's `reporters` leaves out `runFolder`. A run that doesn't finish replaces the comment with a line that says so.
+
+Without `pull-requests: write`, the action logs that it didn't comment, and the run continues. The default `GITHUB_TOKEN` is read-only in most repositories, and on pull requests from forks it always is, so those pull requests get no comment. The comment never fails the job: any other error, such as a locked pull request, logs a warning.
+
+- **Events.** The action comments on events that carry a pull request, such as `pull_request`. On other events, such as `push` or `schedule`, it skips the comment.
+- **One comment per job.** Each job, matrix leg, and step that runs the action gets its own comment, headed with the job's ID and the leg's matrix values. Later runs update the same comment, and a run older than the one that last updated it leaves the comment alone. Renaming the job, the step's `id`, or a matrix value starts a new comment, and the old one stays. One reusable workflow called twice from the same workflow shares one comment between its two calls. To give each call its own comment, set the action's [`matrix`](#matrix-default--tojsonmatrix-) input to a different value in each.
+- **Size.** GitHub limits a comment to 65,536 characters. A longer summary is cut to fit, after its last whole line, with a note that links to the workflow run. The summary lists failures first, so warnings and skips are the first to go.
+- **Mentions and links.** Text from your tests and docs, such as a failure's reason, can't mention people, reference issues, or add links or images. The action puts a zero-width space after the `@` of a mention, the `#` of an issue number, and the `:` of a URL, among others. The text looks the same, but a copy of it holds that invisible character.
+- **Secrets.** The summary comes from Doc Detective's masked output, so environment variable values show as `***NAME***`. GitHub masks secrets in logs but not in comments. A value Doc Detective doesn't treat as a secret, such as one listed in `publicVariables`, appears as it is. See [Keep secrets out of logs, reports, and captures](https://docs.doc-detective.com/docs/ci/secrets).
+
+Workflows that already give the job `pull-requests: write` on `pull_request` events, for example for [`create_pr_on_change`](#create_pr_on_change-default-false), get the comment too.
+
 ## Upgrade from v1
 
 `@v2` runs Doc Detective 5, which needs Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later. Add `actions/setup-node` with `node-version: 24` or `node-version: 26` before the action, as in [Usage](#usage). `@v2` also makes these breaking changes:
@@ -518,13 +552,23 @@ Deprecated: use [`issue_prompt`](#issue_prompt). The action still reads it and l
 
 ### `token` (default: `${{ github.token }}`)
 
-The GitHub token to use for creating issues. Defaults to the token already available to the GitHub Action workflow. Only set this if you want to override the default token.
+The GitHub token the action creates issues, pull requests, and pull request comments with. Defaults to the token already available to the GitHub Action workflow. Only set this if you want to override the default token.
 
 ```yaml
 - uses: doc-detective/github-action@v2
   with:
     create_issue_on_fail: true
     token: ${{ secrets.MY_GITHUB_TOKEN }}
+```
+
+### `matrix` (default: `${{ toJSON(matrix) }}`)
+
+Set by the action, so each matrix leg gets its own [pull request comment](#comment-on-pull-requests). Leave it unset. The one exception: when a workflow calls the same reusable workflow twice, set it to a different value in each call, so each call gets its own comment. Keep `${{ toJSON(matrix) }}` in the value, so a matrix inside the reusable workflow still gives each leg its own comment.
+
+```yaml
+- uses: doc-detective/github-action@v2
+  with:
+    matrix: api-docs ${{ toJSON(matrix) }}
 ```
 
 ## Run files
@@ -569,6 +613,16 @@ JSON-formatted comparison with the earlier run: the run compared against (`previ
 - run: |
     echo "New failures: ${{ fromJSON(steps.doc-detective.outputs.comparison).summary.new }}"
   if: steps.doc-detective.outputs.comparison != ''
+```
+
+### `comment_url`
+
+URL of the created or updated pull request comment with the run's results. Only set on events that carry a pull request, when the token can write to pull requests. See [Comment on pull requests](#comment-on-pull-requests).
+
+```yaml
+- uses: doc-detective/github-action@v2
+  id: doc-detective
+- run: echo "${{ steps.doc-detective.outputs.comment_url }}"
 ```
 
 ### `pull_request_url`

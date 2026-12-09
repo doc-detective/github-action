@@ -4082,11 +4082,11 @@ var require_util2 = __commonJS({
     var { isUint8Array } = require("node:util/types");
     var { webidl } = require_webidl();
     var supportedHashes = [];
-    var crypto5;
+    var crypto6;
     try {
-      crypto5 = require("node:crypto");
+      crypto6 = require("node:crypto");
       const possibleRelevantHashes = ["sha256", "sha384", "sha512"];
-      supportedHashes = crypto5.getHashes().filter((hash) => possibleRelevantHashes.includes(hash));
+      supportedHashes = crypto6.getHashes().filter((hash) => possibleRelevantHashes.includes(hash));
     } catch {
     }
     function responseURL(response) {
@@ -4359,7 +4359,7 @@ var require_util2 = __commonJS({
       }
     }
     function bytesMatch(bytes, metadataList) {
-      if (crypto5 === void 0) {
+      if (crypto6 === void 0) {
         return true;
       }
       const parsedMetadata = parseMetadata(metadataList);
@@ -4374,7 +4374,7 @@ var require_util2 = __commonJS({
       for (const item of metadata2) {
         const algorithm = item.algo;
         const expectedValue = item.hash;
-        let actualValue = crypto5.createHash(algorithm).update(bytes).digest("base64");
+        let actualValue = crypto6.createHash(algorithm).update(bytes).digest("base64");
         if (actualValue[actualValue.length - 1] === "=") {
           if (actualValue[actualValue.length - 2] === "=") {
             actualValue = actualValue.slice(0, -2);
@@ -5438,8 +5438,8 @@ var require_body = __commonJS({
     var { multipartFormDataParser } = require_formdata_parser();
     var random;
     try {
-      const crypto5 = require("node:crypto");
-      random = (max) => crypto5.randomInt(0, max);
+      const crypto6 = require("node:crypto");
+      random = (max) => crypto6.randomInt(0, max);
     } catch {
       random = (max) => Math.floor(Math.random(max));
     }
@@ -17078,13 +17078,13 @@ var require_frame = __commonJS({
     "use strict";
     var { maxUnsigned16Bit } = require_constants5();
     var BUFFER_SIZE = 16386;
-    var crypto5;
+    var crypto6;
     var buffer3 = null;
     var bufIdx = BUFFER_SIZE;
     try {
-      crypto5 = require("node:crypto");
+      crypto6 = require("node:crypto");
     } catch {
-      crypto5 = {
+      crypto6 = {
         // not full compatibility, but minimum.
         randomFillSync: function randomFillSync(buffer4, _offset, _size) {
           for (let i = 0; i < buffer4.length; ++i) {
@@ -17097,7 +17097,7 @@ var require_frame = __commonJS({
     function generateMask() {
       if (bufIdx === BUFFER_SIZE) {
         bufIdx = 0;
-        crypto5.randomFillSync(buffer3 ??= Buffer.allocUnsafe(BUFFER_SIZE), 0, BUFFER_SIZE);
+        crypto6.randomFillSync(buffer3 ??= Buffer.allocUnsafe(BUFFER_SIZE), 0, BUFFER_SIZE);
       }
       return [buffer3[bufIdx++], buffer3[bufIdx++], buffer3[bufIdx++], buffer3[bufIdx++]];
     }
@@ -17169,9 +17169,9 @@ var require_connection = __commonJS({
     var { Headers: Headers2, getHeadersList } = require_headers();
     var { getDecodeSplit } = require_util2();
     var { WebsocketFrameSend } = require_frame();
-    var crypto5;
+    var crypto6;
     try {
-      crypto5 = require("node:crypto");
+      crypto6 = require("node:crypto");
     } catch {
     }
     function establishWebSocketConnection(url2, protocols, client, ws, onEstablish, options) {
@@ -17191,7 +17191,7 @@ var require_connection = __commonJS({
         const headersList = getHeadersList(new Headers2(options.headers));
         request2.headersList = headersList;
       }
-      const keyValue = crypto5.randomBytes(16).toString("base64");
+      const keyValue = crypto6.randomBytes(16).toString("base64");
       request2.headersList.append("sec-websocket-key", keyValue);
       request2.headersList.append("sec-websocket-version", "13");
       for (const protocol of protocols) {
@@ -17221,7 +17221,7 @@ var require_connection = __commonJS({
             return;
           }
           const secWSAccept = response.headersList.get("Sec-WebSocket-Accept");
-          const digest = crypto5.createHash("sha1").update(keyValue + uid).digest("base64");
+          const digest = crypto6.createHash("sha1").update(keyValue + uid).digest("base64");
           if (secWSAccept !== digest) {
             failWebsocketConnection(ws, "Incorrect hash received in Sec-WebSocket-Accept header.");
             return;
@@ -40481,14 +40481,14 @@ var fence = (results) => `
 \`\`\`json
 ${results}
 \`\`\``;
-function readRunSummary(runDir, runUrl) {
+function readRunSummary(runDir, runUrl, fallback = `Doc Detective wrote no summary for this run. See the [workflow run](${runUrl}).`) {
   if (typeof runDir === "string" && runDir) {
     try {
       return import_fs6.default.readFileSync(import_path2.default.join(runDir, "testResults.md"), "utf8").trimEnd();
     } catch {
     }
   }
-  return `Doc Detective wrote no summary for this run. See the [workflow run](${runUrl}).`;
+  return fallback;
 }
 function buildIssueBody({
   template,
@@ -40496,23 +40496,25 @@ function buildIssueBody({
   results,
   runUrl,
   prompt,
-  suffix
+  suffix,
+  prefix: prefix2 = "",
+  limit = ISSUE_BODY_LIMIT
 }) {
-  const render = (filledSummary, filledResults) => template.replace(
+  const render = (filledSummary, filledResults) => prefix2 + template.replace(
     /\$(RUN_URL|PROMPT|RESULTS|SUMMARY)/g,
     (_, token) => token === "RUN_URL" ? runUrl : token === "PROMPT" ? prompt : token === "SUMMARY" ? filledSummary : filledResults
   ) + suffix;
   const full = render(summary2, fence(results));
-  if (full.length <= ISSUE_BODY_LIMIT) return full;
+  if (full.length <= limit) return full;
   const note = `
 
-Truncated to fit GitHub's issue size limit. See the [workflow run](${runUrl}) for details.`;
+Truncated to fit GitHub's size limit. See the [workflow run](${runUrl}) for details.`;
   const tokens = template.match(/\$(RESULTS|SUMMARY)/g)?.length ?? 0;
-  const summaryRoom = Math.floor((ISSUE_BODY_LIMIT - render("", "").length) / Math.max(tokens, 1)) - note.length;
+  const summaryRoom = Math.floor((limit - render("", "").length) / Math.max(tokens, 1)) - note.length;
   const resultsRoom = summaryRoom - fence("").length;
   if ((/\$RESULTS/.test(template) ? resultsRoom : summaryRoom) < 0) {
     throw new Error(
-      `The issue_body and issue_prompt inputs leave no room for the summary or results within GitHub's ${ISSUE_BODY_LIMIT}-character limit. Shorten them.`
+      `The issue_body and issue_prompt inputs leave no room for the summary or results within GitHub's ${limit}-character limit. Shorten them.`
     );
   }
   const cut = (text, room) => {
@@ -40520,11 +40522,20 @@ Truncated to fit GitHub's issue size limit. See the [workflow run](${runUrl}) fo
     if (/[\uD800-\uDBFF]$/.test(kept)) kept = kept.slice(0, -1);
     return kept;
   };
+  const close = "\n\n</details>";
+  const count = (text, tag) => text.match(tag)?.length ?? 0;
+  const wholeLines = (room) => {
+    const kept = cut(summary2, Math.max(room, 0));
+    const lineEnd = kept.lastIndexOf("\n");
+    return lineEnd > 0 ? kept.slice(0, lineEnd) : kept;
+  };
+  const open2 = (text) => count(text, /<details>/g) > count(text, /<\/details>/g);
   const fitSummary = () => {
     if (summary2.length <= summaryRoom) return summary2;
-    const kept = cut(summary2, summaryRoom);
-    const lineEnd = kept.lastIndexOf("\n");
-    return (lineEnd > 0 ? kept.slice(0, lineEnd) : kept) + note;
+    const kept = wholeLines(summaryRoom);
+    if (!open2(kept)) return kept + note;
+    const shorter = wholeLines(summaryRoom - close.length);
+    return shorter + (open2(shorter) ? close : "") + note;
   };
   const fitResults = () => results.length <= resultsRoom ? fence(results) : fence(cut(results, resultsRoom)) + note;
   return render(fitSummary(), fitResults());
@@ -40575,6 +40586,106 @@ async function fileIssue({
     );
     return { url: (await create2(false)).data.html_url, updated: false };
   }
+}
+
+// src/prComment.ts
+var import_crypto = __toESM(require("crypto"));
+var MARKER_ROOM = 100;
+var marker = (id, run) => `<!-- doc-detective:${id} run=${run} -->`;
+var MARKER = /^<!-- doc-detective:(\S+) run=(\d+) -->/;
+function neutralize(markdown) {
+  return markdown.replace(
+    /@(?=[\w-])|#(?=\d)|\bGH-(?=\d)|:(?=\/\/)|\bwww(?=\.)|\](?=[([])|\/(?:issues|pull|discussions)(?=\/\d)/gi,
+    "$&\u200B"
+  );
+}
+async function upsertComment({
+  octokit,
+  owner,
+  repo,
+  issueNumber,
+  id,
+  run,
+  body: body2
+}) {
+  let existing;
+  let after = null;
+  do {
+    const page = await octokit.graphql(
+      `query($owner: String!, $repo: String!, $number: Int!, $after: String) {
+        repository(owner: $owner, name: $repo) {
+          pullRequest(number: $number) {
+            comments(first: 100, after: $after) {
+              nodes { databaseId url body viewerDidAuthor }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }
+      }`,
+      { owner, repo, number: issueNumber, after }
+    );
+    const comments = page.repository.pullRequest?.comments;
+    existing = comments?.nodes.find((c) => c.viewerDidAuthor && c.body.match(MARKER)?.[1] === id);
+    after = comments?.pageInfo.hasNextPage ? comments.pageInfo.endCursor : null;
+  } while (!existing && after);
+  const text = `${marker(id, run)}
+${body2}`;
+  if (existing) {
+    if (Number(existing.body.match(MARKER)[2]) > run) return void 0;
+    await octokit.rest.issues.updateComment({ owner, repo, comment_id: existing.databaseId, body: text });
+    return { url: existing.url, updated: true };
+  }
+  const { data } = await octokit.rest.issues.createComment({ owner, repo, issue_number: issueNumber, body: text });
+  return { url: data.html_url, updated: false };
+}
+function matrixLabel(matrix) {
+  try {
+    const value = JSON.parse(matrix);
+    if (value === null || typeof value !== "object") return value === null ? "" : String(value);
+    return Object.values(value).map((v) => typeof v === "object" ? JSON.stringify(v) : String(v)).join(", ");
+  } catch {
+    return matrix.trim();
+  }
+}
+function resultsCommentId(env, matrix) {
+  const workflow = (env.GITHUB_WORKFLOW_REF ?? "").replace(/@.*$/, "");
+  const key = JSON.stringify([workflow, env.GITHUB_JOB, env.GITHUB_ACTION, matrix]);
+  return `results-${import_crypto.default.createHash("sha256").update(key).digest("hex").slice(0, 12)}`;
+}
+var codeSpan = (text) => `\`${text.replace(/`/g, "'").replace(/\s+/g, " ").trim()}\``;
+function buildResultsComment({
+  summary: summary2,
+  job,
+  label,
+  sha,
+  runUrl
+}) {
+  const name = label ? `${job} (${label})` : job;
+  const trimmed = summary2.replace(/^# Doc Detective results\s*\n/, "").replace(/\n*^Run artifacts: .*$/m, "").trim();
+  return buildIssueBody({
+    prefix: `## Doc Detective results: ${neutralize(codeSpan(name.slice(0, 200)))}
+
+`,
+    template: "$SUMMARY",
+    summary: neutralize(trimmed),
+    results: "",
+    runUrl,
+    prompt: "",
+    suffix: `
+
+${sha ? `Commit ${sha} \xB7 ` : ""}[Workflow run](${runUrl})`,
+    limit: ISSUE_BODY_LIMIT - MARKER_ROOM
+  });
+}
+function commentProblem(error2, fork) {
+  const e = error2;
+  const reason = String(e?.message ?? error2).replace(/\.?\s*$/, "");
+  const forbidden = e?.status === 403 && /Resource not accessible by/i.test(reason) || e?.errors?.some((x) => x.type === "FORBIDDEN");
+  if (!forbidden) return ["warning", `Couldn't comment on the pull request: ${reason}.`];
+  return [
+    "info",
+    fork ? `Not commenting on the pull request: it comes from a fork, so the token is read-only (${reason}).` : `Not commenting on the pull request: the token can't write to pull requests. To get a comment, give the job \`pull-requests: write\` (${reason}).`
+  ];
 }
 
 // src/scanSpecs.ts
@@ -40737,7 +40848,7 @@ ${accordionEntries.join("\n")}
 }
 
 // src/runtimeCache.ts
-var import_crypto = __toESM(require("crypto"));
+var import_crypto2 = __toESM(require("crypto"));
 var import_fs8 = __toESM(require("fs"));
 var import_os4 = __toESM(require("os"));
 var import_path4 = __toESM(require("path"));
@@ -40817,7 +40928,7 @@ function versionTag(version3, now) {
   const refreshesBrowsers = !import_semver2.default.valid(version3) || import_semver2.default.gte(version3, "5.3.0");
   return { tag: refreshesBrowsers ? version3 : `${version3}-w${Math.floor(now / WEEK_MS)}`, refreshesBrowsers };
 }
-var shortHash = (lines) => import_crypto.default.createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 12);
+var shortHash = (lines) => import_crypto2.default.createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 12);
 function cacheKey(prefix2, version3, installedJson) {
   let lines = [];
   try {
@@ -40911,7 +41022,7 @@ function otherNpxDirs(npxRoot, version3) {
 }
 
 // src/previousResults.ts
-var import_crypto2 = __toESM(require("crypto"));
+var import_crypto3 = __toESM(require("crypto"));
 var import_fs9 = __toESM(require("fs"));
 var import_path5 = __toESM(require("path"));
 var import_semver3 = __toESM(require_semver2());
@@ -40938,7 +41049,7 @@ function resultsKeyPrefix({
   cwd,
   env
 }) {
-  const hash = import_crypto2.default.createHash("sha256").update(JSON.stringify([config, input, cwd])).digest("hex").slice(0, 12);
+  const hash = import_crypto3.default.createHash("sha256").update(JSON.stringify([config, input, cwd])).digest("hex").slice(0, 12);
   return `doc-detective-results-${platform2}-${env.GITHUB_JOB ?? ""}-${hash}-${prBase(env)}-`;
 }
 function resultsSaveKey(prefix2, env) {
@@ -43673,7 +43784,7 @@ function create(patterns, options) {
 }
 
 // node_modules/@actions/cache/lib/internal/cacheUtils.js
-var crypto4 = __toESM(require("crypto"), 1);
+var crypto5 = __toESM(require("crypto"), 1);
 var fs11 = __toESM(require("fs"), 1);
 var path14 = __toESM(require("path"), 1);
 var semver4 = __toESM(require_semver2(), 1);
@@ -43771,7 +43882,7 @@ function createTempDirectory() {
       }
       tempDirectory = path14.join(baseLocation, "actions", "temp");
     }
-    const dest = path14.join(tempDirectory, crypto4.randomUUID());
+    const dest = path14.join(tempDirectory, crypto5.randomUUID());
     yield mkdirP(dest);
     return dest;
   });
@@ -43879,7 +43990,7 @@ function getCacheVersion(paths, compressionMethod, enableCrossOsArchive = false)
     components.push("windows-only");
   }
   components.push(versionSalt);
-  return crypto4.createHash("sha256").update(components.join("|")).digest("hex");
+  return crypto5.createHash("sha256").update(components.join("|")).digest("hex");
 }
 function getRuntimeToken() {
   const token = process.env["ACTIONS_RUNTIME_TOKEN"];
@@ -68075,7 +68186,7 @@ var prefix = {
     }
   }
 };
-var marker = {
+var marker2 = {
   parameterPath: ["options", "marker"],
   mapper: {
     serializedName: "marker",
@@ -69790,7 +69901,7 @@ var listContainersSegmentOperationSpec = {
     timeoutInSeconds,
     comp2,
     prefix,
-    marker,
+    marker2,
     maxPageSize,
     include
   ],
@@ -69906,7 +70017,7 @@ var filterBlobsOperationSpec = {
   },
   queryParameters: [
     timeoutInSeconds,
-    marker,
+    marker2,
     maxPageSize,
     comp5,
     where
@@ -70371,7 +70482,7 @@ var filterBlobsOperationSpec2 = {
   },
   queryParameters: [
     timeoutInSeconds,
-    marker,
+    marker2,
     maxPageSize,
     comp5,
     where,
@@ -70555,7 +70666,7 @@ var listBlobFlatSegmentOperationSpec = {
     timeoutInSeconds,
     comp2,
     prefix,
-    marker,
+    marker2,
     maxPageSize,
     restype2,
     include1,
@@ -70587,7 +70698,7 @@ var listBlobHierarchySegmentOperationSpec = {
     timeoutInSeconds,
     comp2,
     prefix,
-    marker,
+    marker2,
     maxPageSize,
     restype2,
     include1,
@@ -71953,7 +72064,7 @@ var getPageRangesOperationSpec = {
   },
   queryParameters: [
     timeoutInSeconds,
-    marker,
+    marker2,
     maxPageSize,
     snapshot,
     comp20
@@ -71989,7 +72100,7 @@ var getPageRangesDiffOperationSpec = {
   },
   queryParameters: [
     timeoutInSeconds,
-    marker,
+    marker2,
     maxPageSize,
     snapshot,
     comp20,
@@ -75491,12 +75602,12 @@ var AvroReader = class {
       this._itemsRemainingInBlock--;
       this._objectIndex++;
       if (this._itemsRemainingInBlock === 0) {
-        const marker2 = await AvroParser.readFixedBytes(this._dataStream, AVRO_SYNC_MARKER_SIZE, {
+        const marker3 = await AvroParser.readFixedBytes(this._dataStream, AVRO_SYNC_MARKER_SIZE, {
           abortSignal: options.abortSignal
         });
         this._blockOffset = this._initialBlockOffset + this._dataStream.position;
         this._objectIndex = 0;
-        if (!arraysEqual(this._syncMarker, marker2)) {
+        if (!arraysEqual(this._syncMarker, marker3)) {
           throw new Error("Stream is not a valid Avro file.");
         }
         try {
@@ -78912,7 +79023,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param marker - A string value that identifies the portion of the list to be returned with the next list operation.
    * @param options - Options to PageBlob Get Page Ranges Segment operation.
    */
-  async listPageRangesSegment(offset = 0, count, marker2, options = {}) {
+  async listPageRangesSegment(offset = 0, count, marker3, options = {}) {
     return tracingClient.withSpan("PageBlobClient-getPageRangesSegment", options, async (updatedOptions) => {
       return assertResponse(await this.pageBlobContext.getPageRanges({
         abortSignal: options.abortSignal,
@@ -78922,7 +79033,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
           ifTags: options.conditions?.tagConditions
         },
         range: rangeToString({ offset, count }),
-        marker: marker2,
+        marker: marker3,
         maxPageSize: options.maxPageSize,
         tracingOptions: updatedOptions.tracingOptions
       }));
@@ -78942,14 +79053,14 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    *                          items. The marker value is opaque to the client.
    * @param options - Options to List Page Ranges operation.
    */
-  async *listPageRangeItemSegments(offset = 0, count, marker2, options = {}) {
+  async *listPageRangeItemSegments(offset = 0, count, marker3, options = {}) {
     let getPageRangeItemSegmentsResponse;
-    if (!!marker2 || marker2 === void 0) {
+    if (!!marker3 || marker3 === void 0) {
       do {
-        getPageRangeItemSegmentsResponse = await this.listPageRangesSegment(offset, count, marker2, options);
-        marker2 = getPageRangeItemSegmentsResponse.continuationToken;
+        getPageRangeItemSegmentsResponse = await this.listPageRangesSegment(offset, count, marker3, options);
+        marker3 = getPageRangeItemSegmentsResponse.continuationToken;
         yield await getPageRangeItemSegmentsResponse;
-      } while (marker2);
+      } while (marker3);
     }
   }
   /**
@@ -78960,8 +79071,8 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to List Page Ranges operation.
    */
   async *listPageRangeItems(offset = 0, count, options = {}) {
-    let marker2;
-    for await (const getPageRangesSegment of this.listPageRangeItemSegments(offset, count, marker2, options)) {
+    let marker3;
+    for await (const getPageRangesSegment of this.listPageRangeItemSegments(offset, count, marker3, options)) {
       yield* ExtractPageRangeInfoItems(getPageRangesSegment);
     }
   }
@@ -79105,7 +79216,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param marker - A string value that identifies the portion of the get to be returned with the next get operation.
    * @param options - Options to the Page Blob Get Page Ranges Diff operation.
    */
-  async listPageRangesDiffSegment(offset, count, prevSnapshotOrUrl, marker2, options = {}) {
+  async listPageRangesDiffSegment(offset, count, prevSnapshotOrUrl, marker3, options = {}) {
     return tracingClient.withSpan("PageBlobClient-getPageRangesDiffSegment", options, async (updatedOptions) => {
       return assertResponse(await this.pageBlobContext.getPageRangesDiff({
         abortSignal: options?.abortSignal,
@@ -79119,7 +79230,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
           offset,
           count
         }),
-        marker: marker2,
+        marker: marker3,
         maxPageSize: options?.maxPageSize,
         tracingOptions: updatedOptions.tracingOptions
       }));
@@ -79141,14 +79252,14 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    *                          items. The marker value is opaque to the client.
    * @param options - Options to the Page Blob Get Page Ranges Diff operation.
    */
-  async *listPageRangeDiffItemSegments(offset, count, prevSnapshotOrUrl, marker2, options) {
+  async *listPageRangeDiffItemSegments(offset, count, prevSnapshotOrUrl, marker3, options) {
     let getPageRangeItemSegmentsResponse;
-    if (!!marker2 || marker2 === void 0) {
+    if (!!marker3 || marker3 === void 0) {
       do {
-        getPageRangeItemSegmentsResponse = await this.listPageRangesDiffSegment(offset, count, prevSnapshotOrUrl, marker2, options);
-        marker2 = getPageRangeItemSegmentsResponse.continuationToken;
+        getPageRangeItemSegmentsResponse = await this.listPageRangesDiffSegment(offset, count, prevSnapshotOrUrl, marker3, options);
+        marker3 = getPageRangeItemSegmentsResponse.continuationToken;
         yield await getPageRangeItemSegmentsResponse;
-      } while (marker2);
+      } while (marker3);
     }
   }
   /**
@@ -79160,8 +79271,8 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to the Page Blob Get Page Ranges Diff operation.
    */
   async *listPageRangeDiffItems(offset, count, prevSnapshotOrUrl, options) {
-    let marker2;
-    for await (const getPageRangesSegment of this.listPageRangeDiffItemSegments(offset, count, prevSnapshotOrUrl, marker2, options)) {
+    let marker3;
+    for await (const getPageRangesSegment of this.listPageRangeDiffItemSegments(offset, count, prevSnapshotOrUrl, marker3, options)) {
       yield* ExtractPageRangeInfoItems(getPageRangesSegment);
     }
   }
@@ -81939,6 +82050,9 @@ async function main() {
       args,
       outputPath,
       cwd
+    }).catch(async (error2) => {
+      await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
+      throw error2;
     });
     setOutput("results", results);
     setOutput("comparison", results?.comparison ? JSON.stringify(results.comparison) : "");
@@ -82000,6 +82114,7 @@ ${status}`);
       );
     }
     const outcome = decideOutcome({ exitCode, exitOnFail });
+    await commentOnPullRequest(readRunSummary(results?.runDir, runURL, outcome.reason));
     if (outcome.fail) setFailed(outcome.reason);
     else info(outcome.reason);
   } catch (error2) {
@@ -82034,6 +82149,40 @@ async function createIssue(results, summary2, mentions, prompt) {
     assignees: assigneesList,
     warning
   });
+}
+async function commentOnPullRequest(summary2) {
+  const pr = context2.payload.pull_request;
+  if (!pr) {
+    info(`Not commenting on a pull request: a \`${context2.eventName}\` event has none.`);
+    return;
+  }
+  try {
+    const matrix = getInput("matrix");
+    const comment = await upsertComment({
+      octokit: getOctokit(getInput("token")),
+      owner: repoOwner,
+      repo: repoName,
+      issueNumber: pr.number,
+      id: resultsCommentId(process.env, matrix),
+      run: Number(process.env.GITHUB_RUN_NUMBER) || 0,
+      body: buildResultsComment({
+        summary: summary2,
+        job: process.env.GITHUB_JOB ?? "",
+        label: matrixLabel(matrix),
+        sha: pr.head?.sha ?? "",
+        runUrl: runURL
+      })
+    });
+    if (!comment) {
+      info("A newer run already updated this job's pull request comment, so this run leaves it alone.");
+      return;
+    }
+    setOutput("comment_url", comment.url);
+    info(`Pull request comment ${comment.updated ? "updated" : "created"}: ${comment.url}`);
+  } catch (error2) {
+    const [level, message] = commentProblem(error2, pr.head?.repo?.full_name !== `${repoOwner}/${repoName}`);
+    (level === "info" ? info : warning)(message);
+  }
 }
 async function restoreRuntimeCache(version3, cwd, config, nodeVersion) {
   if (!version3) return { version: version3 };

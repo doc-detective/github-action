@@ -22,6 +22,17 @@ test("readRunSummary points to the run when there's no summary", () => {
       `Doc Detective wrote no summary for this run. See the [workflow run](${runUrl}).`
     );
   }
+  assert.equal(readRunSummary(undefined, runUrl, "Doc Detective passed."), "Doc Detective passed.");
+});
+
+test("closes a collapsed section the cut lands in, so the note shows", () => {
+  const summary = `<details><summary>Skipped</summary>\n\n${"| row |\n".repeat(ISSUE_BODY_LIMIT / 4)}\n</details>`;
+  const body = buildIssueBody({ ...base, template: "$SUMMARY", summary, results: "{}", suffix: "\n\nSUFFIX" });
+  assert.ok(body.length <= ISSUE_BODY_LIMIT, `length ${body.length}`);
+  assert.match(body, /\| row \|\n\n<\/details>\n\nTruncated[^\n]*\n\nSUFFIX$/);
+  // A cut before any collapsed section adds no closing tag.
+  const plain = buildIssueBody({ ...base, template: "$SUMMARY", summary: "| row |\n".repeat(ISSUE_BODY_LIMIT), results: "{}" });
+  assert.doesNotMatch(plain, /<\/details>/);
 });
 
 test("fills $SUMMARY as Markdown, without a fence", () => {
@@ -137,7 +148,7 @@ test("refuses a template or suffix that leaves no room for the results", () => {
 });
 
 test("keeps the note, link, and suffix when results only just lose all their room", () => {
-  const note = `\n\nTruncated to fit GitHub's issue size limit. See the [workflow run](${runUrl}) for details.`;
+  const note = `\n\nTruncated to fit GitHub's size limit. See the [workflow run](${runUrl}) for details.`;
   const overhead = "\n\n```json\n\n```".length + note.length;
   const body = buildIssueBody({
     ...base,
@@ -162,7 +173,7 @@ test("cuts both $SUMMARY and $RESULTS when both overflow", () => {
 });
 
 test("a $SUMMARY-only body doesn't reserve room for a JSON fence", () => {
-  const note = `\n\nTruncated to fit GitHub's issue size limit. See the [workflow run](${runUrl}) for details.`;
+  const note = `\n\nTruncated to fit GitHub's size limit. See the [workflow run](${runUrl}) for details.`;
   const template = "y".repeat(ISSUE_BODY_LIMIT - note.length - 5) + "$SUMMARY";
   const body = buildIssueBody({ ...base, template, summary: "line\n".repeat(100), results: "{}" });
   assert.equal(body.length, ISSUE_BODY_LIMIT - 1);

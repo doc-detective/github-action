@@ -11,6 +11,7 @@ import { changedFiles, openPullRequest, prBase } from "./pullRequest.ts";
 import { decideOutcome, parseExitOnFail } from "./outcome.ts";
 import { buildIssueBody, readRunSummary } from "./issueBody.ts";
 import { fileIssue } from "./issue.ts";
+import { buildResultsComment, commentProblem, matrixLabel, resultsCommentId, upsertComment } from "./prComment.ts";
 import { shouldSetUpAndroid, enableLinuxKvm } from "./androidSetup.ts";
 import { DEFAULT_ISSUE_PROMPT, getAliasedInput } from "./actionInputs.ts";
 import { parseIntegrations, buildIntegrationsAccordion } from "./integrations.ts";
@@ -162,6 +163,10 @@ async function main(): Promise<void> {
       args,
       outputPath,
       cwd,
+    }).catch(async (error) => {
+      // So the comment doesn't keep showing an earlier run's results.
+      await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
+      throw error;
     });
     core.setOutput("results", results);
     core.setOutput("comparison", results?.comparison ? JSON.stringify(results.comparison) : "");
@@ -231,6 +236,7 @@ async function main(): Promise<void> {
     }
 
     const outcome = decideOutcome({ exitCode, exitOnFail });
+    await commentOnPullRequest(readRunSummary(results?.runDir, runURL, outcome.reason));
     if (outcome.fail) core.setFailed(outcome.reason);
     else core.info(outcome.reason);
   } catch (error) {
@@ -267,6 +273,47 @@ async function createIssue(results: string, summary: string, mentions: string, p
     assignees: assigneesList,
     warning: core.warning,
   });
+}
+
+/**
+ * Create or update this job's results comment on the pull request that
+ * triggered the run. Never fails the run: a read-only token, as on a fork's
+ * pull request, logs an info line, and any other error warns.
+ */
+async function commentOnPullRequest(summary: string): Promise<void> {
+  const pr = github.context.payload.pull_request;
+  if (!pr) {
+    core.info(`Not commenting on a pull request: a \`${github.context.eventName}\` event has none.`);
+    return;
+  }
+  try {
+    const matrix = core.getInput("matrix");
+    const comment = await upsertComment({
+      octokit: github.getOctokit(core.getInput("token")),
+      owner: repoOwner,
+      repo: repoName,
+      issueNumber: pr.number,
+      id: resultsCommentId(process.env, matrix),
+      run: Number(process.env.GITHUB_RUN_NUMBER) || 0,
+      body: buildResultsComment({
+        summary,
+        job: process.env.GITHUB_JOB ?? "",
+        label: matrixLabel(matrix),
+        sha: pr.head?.sha ?? "",
+        runUrl: runURL,
+      }),
+    });
+    if (!comment) {
+      core.info("A newer run already updated this job's pull request comment, so this run leaves it alone.");
+      return;
+    }
+    core.setOutput("comment_url", comment.url);
+    core.info(`Pull request comment ${comment.updated ? "updated" : "created"}: ${comment.url}`);
+  } catch (error) {
+    const [level, message] = commentProblem(error, pr.head?.repo?.full_name !== `${repoOwner}/${repoName}`);
+    // Not core[level]: indexing `core` keeps all of @actions/core in the bundle.
+    (level === "info" ? core.info : core.warning)(message);
+  }
 }
 
 type CacheSave = { prefix: string; version: string; tag: string; root: string; npxRoot: string; paths: string[]; restoredKey?: string };
