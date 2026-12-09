@@ -311,7 +311,8 @@ async function commentOnPullRequest(summary: string): Promise<void> {
     core.info(`Pull request comment ${comment.updated ? "updated" : "created"}: ${comment.url}`);
   } catch (error) {
     const [level, message] = commentProblem(error, pr.head?.repo?.full_name !== `${repoOwner}/${repoName}`);
-    core[level](message);
+    // Not core[level]: indexing `core` keeps all of @actions/core in the bundle.
+    (level === "info" ? core.info : core.warning)(message);
   }
 }
 
