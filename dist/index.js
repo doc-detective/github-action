@@ -40680,7 +40680,7 @@ ${sha ? `Commit ${sha} \xB7 ` : ""}[Workflow run](${runUrl})`,
 function commentProblem(error2, fork) {
   const e = error2;
   const reason = String(e?.message ?? error2).replace(/\.?\s*$/, "");
-  const forbidden = e?.status === 403 && !/locked/i.test(reason) || e?.errors?.some((x) => x.type === "FORBIDDEN");
+  const forbidden = e?.status === 403 && !/locked|rate limit/i.test(reason) || e?.errors?.some((x) => x.type === "FORBIDDEN");
   if (!forbidden) return ["warning", `Couldn't comment on the pull request: ${reason}.`];
   return [
     "info",

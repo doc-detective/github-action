@@ -151,8 +151,8 @@ jobs:
           URL: ${{ steps.dd.outputs.comment_url }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          test -n "$URL" || { echo "Expected the action to set comment_url."; exit 1; }
-          count=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("## Doc Detective results: `comment-on-pr (ubuntu-latest)`")))] | length' \
-            | awk '{ s += $1 } END { print s }')
-          test "$count" = 1 || { echo "Expected one comment for this job, found $count."; exit 1; }
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("## Doc Detective results: `comment-on-pr (ubuntu-latest)`"))) | .body | capture("run=(?<n>[0-9]+)").n')
+          test "$(echo "$runs" | grep -c .)" = 1 || { echo "Expected one comment for this job, found runs: $runs"; exit 1; }
+          # A newer run that finished first owns the comment, and this run leaves comment_url unset.
+          test -n "$URL" || test "$runs" -gt "$GITHUB_RUN_NUMBER" || { echo "Expected the action to set comment_url."; exit 1; }

@@ -160,7 +160,8 @@ export function buildResultsComment({
 export function commentProblem(error: unknown, fork: boolean): ["info" | "warning", string] {
   const e = error as { status?: number; message?: string; errors?: { type?: string }[] };
   const reason = String(e?.message ?? error).replace(/\.?\s*$/, "");
-  const forbidden = (e?.status === 403 && !/locked/i.test(reason)) || e?.errors?.some((x) => x.type === "FORBIDDEN");
+  // GitHub also answers 403 for a locked pull request and for rate limits.
+  const forbidden = (e?.status === 403 && !/locked|rate limit/i.test(reason)) || e?.errors?.some((x) => x.type === "FORBIDDEN");
   if (!forbidden) return ["warning", `Couldn't comment on the pull request: ${reason}.`];
   return [
     "info",

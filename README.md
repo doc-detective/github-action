@@ -563,12 +563,12 @@ The GitHub token the action creates issues, pull requests, and pull request comm
 
 ### `matrix` (default: `${{ toJSON(matrix) }}`)
 
-Set by the action, so each matrix leg gets its own [pull request comment](#comment-on-pull-requests). Leave it unset. The one exception: when a workflow calls the same reusable workflow twice, set it to a different value in each call, so each call gets its own comment.
+Set by the action, so each matrix leg gets its own [pull request comment](#comment-on-pull-requests). Leave it unset. The one exception: when a workflow calls the same reusable workflow twice, set it to a different value in each call, so each call gets its own comment. Keep `${{ toJSON(matrix) }}` in the value, so a matrix inside the reusable workflow still gives each leg its own comment.
 
 ```yaml
 - uses: doc-detective/github-action@v2
   with:
-    matrix: api-docs
+    matrix: api-docs ${{ toJSON(matrix) }}
 ```
 
 ## Run files

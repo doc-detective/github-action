@@ -179,4 +179,7 @@ test("commentProblem: no write access is info, anything else warns", () => {
     "Couldn't comment on the pull request: Unable to create comment because issue is locked.",
   ]);
   assert.equal(commentProblem(new Error("boom"), false)[0], "warning");
+  for (const message of ["API rate limit exceeded for installation", "You have exceeded a secondary rate limit"]) {
+    assert.equal(commentProblem(Object.assign(new Error(message), { status: 403 }), false)[0], "warning");
+  }
 });
