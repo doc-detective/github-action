@@ -133,7 +133,7 @@ jobs:
         shell: bash
         env:
           SETUP: ${{ inputs.setup }}
-        run: bash -c "$SETUP"
+        run: bash -eo pipefail -c "$SETUP"
       - uses: doc-detective/github-action@v2
         with:
           version: ${{ inputs.version }}
@@ -144,6 +144,9 @@ jobs:
           android: ${{ inputs.android }}
           shard: "${{ matrix.shard }}/${{ needs.plan.outputs.total }}"
           shard_group: ${{ inputs.group || format('{0}|{1}', inputs.input, inputs.config) }}
+          # An explicit `group` joins the matrix, so two calls get separate PR
+          # comments. Shard and merge agree once the `shard` key is dropped.
+          matrix: ${{ inputs.group != '' && format('{{"group":{0},"shard":{1}}}', toJSON(inputs.group), matrix.shard) || toJSON(matrix) }}
 
   merge:
     if: always() && needs.plan.result == 'success'
@@ -169,3 +172,4 @@ jobs:
           create_issue_on_fail: ${{ inputs.create_issue_on_fail }}
           merge_shards: true
           shard_group: ${{ inputs.group || format('{0}|{1}', inputs.input, inputs.config) }}
+          matrix: ${{ inputs.group != '' && format('{{"group":{0}}}', toJSON(inputs.group)) || 'null' }}
