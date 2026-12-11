@@ -42,3 +42,22 @@ test("semantic-release loads the guard, and the release step passes it the repos
   const release = workflow.jobs.release.steps.find((step) => step.run === "npx semantic-release");
   assert.equal(release.env.ALLOW_MAJOR_RELEASE, "${{ vars.ALLOW_MAJOR_RELEASE }}");
 });
+
+test("the release waits for the unit tests and the full integration matrix (ADR 01002)", () => {
+  const read = (f) => parse(fs.readFileSync(path.join(root, ".github/workflows", f), "utf8"));
+  const release = read("release.yml");
+  assert.equal(release.jobs.unit.uses, "./.github/workflows/ci.yml");
+  assert.equal(release.jobs.integration.uses, "./.github/workflows/test.yml");
+  assert.deepEqual(release.jobs.release.needs, ["unit", "integration"]);
+  for (const f of ["ci.yml", "test.yml"]) assert.ok("workflow_call" in read(f).on, `${f} must be callable`);
+});
+
+test("a pull request runs the integration legs on Ubuntu unless a ci:* label adds an OS (ADR 01002)", () => {
+  const wf = parse(fs.readFileSync(path.join(root, ".github/workflows/test.yml"), "utf8"));
+  assert.deepEqual(wf.on.pull_request.types.sort(), ["labeled", "opened", "reopened", "synchronize", "unlabeled"]);
+  for (const job of ["pass-tests", "fail-tests"]) {
+    const os = wf.jobs[job].strategy.matrix.os;
+    for (const label of ["ci:all-os", "ci:windows", "ci:macos"]) assert.ok(os.includes(`'${label}'`), `${job}: ${label}`);
+    assert.match(os, /github\.event_name != 'pull_request'/);
+  }
+});

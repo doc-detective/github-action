@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs it before every release (ADR 01002).
+  workflow_call:
 
 jobs:
   build-and-test:
