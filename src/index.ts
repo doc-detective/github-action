@@ -154,7 +154,13 @@ async function main(): Promise<void> {
     // A fresh folder per merge, so no earlier download leaks into it.
     const shardsDir = merge ? fs.mkdtempSync(path.join(runnerTemp, "doc-detective-shards-")) : "";
     if (merge) {
-      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir });
+      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir }).catch(
+        async (error) => {
+          // As when the CLI fails: don't leave an earlier run's results showing.
+          if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
+          throw error;
+        }
+      );
       core.info(`Downloaded the results of ${count} shard(s).`);
     }
     const args = merge

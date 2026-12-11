@@ -139046,7 +139046,12 @@ async function main() {
     if (restored) info("Comparing with the previous results from the cache.");
     const shardsDir = merge2 ? import_fs12.default.mkdtempSync(import_path8.default.join(runnerTemp, "doc-detective-shards-")) : "";
     if (merge2) {
-      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir });
+      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir }).catch(
+        async (error2) => {
+          if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
+          throw error2;
+        }
+      );
       info(`Downloaded the results of ${count} shard(s).`);
     }
     const args = merge2 ? buildMergeArgs({ version: runtime.version, config, folder: shardsDir, outputPath, failOn }) : [
