@@ -1,20 +1,37 @@
-on: 
-  # push:   # TODO: Uncomment this line to enable push events
-  #   branches:
-  #     - main
+# Integration tests: run the action itself on each OS (ADR 01002).
+# A pull request runs the Ubuntu legs, plus Windows or macOS when a ci:windows,
+# ci:macos, or ci:all-os label asks for them. Adding or removing a label re-runs
+# it. release.yml calls this workflow on push, which runs every OS before a
+# release is cut, as does a manual run.
+name: Integration
+
+on:
   pull_request:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
   workflow_dispatch:
+  workflow_call:
+
+# A label event for any label but ci:windows, ci:macos, or ci:all-os can't
+# change what runs: it gets
+# its own group, so it doesn't cancel the run in progress, and its jobs skip.
+concurrency:
+  group: integration-${{ github.event.pull_request.number || github.run_id }}${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name) && format('-ignored-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
 
 jobs:
-  
   pass-tests:
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name)) }}
     runs-on: ${{ matrix.os }}
     strategy:
+      # On a pull request every leg runs to the end; before a release one red leg is enough.
+      fail-fast: ${{ github.event_name != 'pull_request' }}
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:all-os')) && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["ubuntu-latest"{0}{1}]', contains(github.event.pull_request.labels.*.name, 'ci:windows') && ',"windows-latest"' || '', contains(github.event.pull_request.labels.*.name, 'ci:macos') && ',"macos-latest"' || '')) }}
 
     name: Pass tests
+    # Called from release.yml, a job without its own permissions inherits the release token.
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - name: Run Doc Detective
@@ -25,10 +42,12 @@ jobs:
           input: ./artifacts/doc-content-inline-tests.md
 
   fail-tests:
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name)) }}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: ${{ github.event_name != 'pull_request' }}
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:all-os')) && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["ubuntu-latest"{0}{1}]', contains(github.event.pull_request.labels.*.name, 'ci:windows') && ',"windows-latest"' || '', contains(github.event.pull_request.labels.*.name, 'ci:macos') && ',"macos-latest"' || '')) }}
     name: Fail tests
     permissions:
       contents: read
@@ -53,8 +72,11 @@ jobs:
           exit 1
 
   compare-runs:
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name)) }}
     runs-on: ubuntu-latest
     name: Compare with an earlier run
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -124,7 +146,7 @@ jobs:
 
   comment-on-pr:
     # A fork's pull request gets a read-only token, so it gets no comment.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name))
     runs-on: ubuntu-latest
     strategy:
       matrix:

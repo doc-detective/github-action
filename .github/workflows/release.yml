@@ -16,7 +16,20 @@ permissions:
   pull-requests: write
 
 jobs:
+  # Nothing is released until the unit tests and the integration matrix pass
+  # on every OS (ADR 01002). Pull requests run integration on Ubuntu only,
+  # unless a ci:* label adds an OS, so this is where Windows and macOS gate.
+  unit:
+    uses: ./.github/workflows/ci.yml
+    # Tests need no write access; only `release` does.
+    permissions:
+      contents: read
+
+  integration:
+    uses: ./.github/workflows/test.yml
+
   release:
+    needs: [unit, integration]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
