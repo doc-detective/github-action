@@ -170,3 +170,10 @@ test("buildMergeArgs merges a folder, adding --fail-on only for new", () => {
     "new",
   ]);
 });
+
+test("buildMergeArgs passes the config, which sets merge's reporters and outputDir", () => {
+  assert.deepEqual(
+    buildMergeArgs({ version: "5", config: "my config.json", folder: "f", outputPath: "o", failOn: "any" }),
+    ["doc-detective@5", "merge", "f", "--config", "my config.json", "--output", "o"]
+  );
+});

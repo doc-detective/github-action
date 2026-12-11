@@ -93767,6 +93767,7 @@ function buildCliArgs({
 }
 function buildMergeArgs({
   version: version4,
+  config,
   folder,
   outputPath,
   failOn
@@ -93775,6 +93776,8 @@ function buildMergeArgs({
     cliPackage(version4),
     "merge",
     folder,
+    // After `merge`: the subcommand only reads the flags that follow it.
+    ...config ? ["--config", config] : [],
     "--output",
     outputPath,
     ...failOn === "new" ? ["--fail-on", "new"] : []
@@ -139038,7 +139041,7 @@ async function main() {
       const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir });
       info(`Downloaded the results of ${count} shard(s).`);
     }
-    const args = merge2 ? buildMergeArgs({ version: runtime.version, folder: shardsDir, outputPath, failOn }) : [
+    const args = merge2 ? buildMergeArgs({ version: runtime.version, config, folder: shardsDir, outputPath, failOn }) : [
       ...buildCliArgs({ version: runtime.version, config, input, outputPath, shard: shard && `${shard.index}/${shard.total}` }),
       ...compare ? comparisonArgs({ compareTo, failOn, restored }) : []
     ];

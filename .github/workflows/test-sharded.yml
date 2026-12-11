@@ -31,7 +31,7 @@ jobs:
         run: |
           node -e '
             const r = JSON.parse(process.env.RESULTS);
-            if (r.shards?.total !== 2 || r.shards?.merged !== 2) {
+            if (r.shards?.total !== 2 || !Array.isArray(r.shards?.merged) || r.shards.merged.length !== 2) {
               console.error("Expected merged results from 2 shards, got " + JSON.stringify(r.shards) + ".");
               process.exit(1);
             }

@@ -97,7 +97,7 @@ Its inputs:
 | `fail_on` | `any` | Passed to the action's [`fail_on`](#fail_on-default-any). |
 | `compare_to` | `previous` | Passed to the action's [`compare_to`](#compare_to-default-previous). |
 
-It outputs `results`, `comparison`, and `issue_url`, as the action does. Give the calling job `issues: write` when `create_issue_on_fail` is `true`.
+It outputs `results`, `comparison`, and `issue_url`, as the action does. Give the calling job `issues: write` when `create_issue_on_fail` is `true`. Secrets passed with `secrets: inherit` aren't exposed to the tests as environment variables. For specs that need secrets, use the building blocks below and set `env:` on the job.
 
 To shard inside your own workflow, for example alongside an OS matrix, use the action's building blocks. Each shard job sets [`shard`](#shard) and uploads its results as an artifact. A merge job sets [`merge_shards`](#merge_shards-default-false), downloads them, and reports once: outputs, pull request comment, issue, and results for the next comparison. A merge job pairs with the shard jobs whose matrix, without `shard`, matches its own, so here each OS gets its own merge:
 

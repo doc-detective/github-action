@@ -49,11 +49,13 @@ export function buildCliArgs({
 /** `doc-detective merge` over a folder of shard results. `--fail-on` only when `new`, as for a run. */
 export function buildMergeArgs({
   version,
+  config,
   folder,
   outputPath,
   failOn,
 }: {
   version: string;
+  config?: string;
   folder: string;
   outputPath: string;
   failOn: "any" | "new";
@@ -62,6 +64,8 @@ export function buildMergeArgs({
     cliPackage(version),
     "merge",
     folder,
+    // After `merge`: the subcommand only reads the flags that follow it.
+    ...(config ? ["--config", config] : []),
     "--output",
     outputPath,
     ...(failOn === "new" ? ["--fail-on", "new"] : []),

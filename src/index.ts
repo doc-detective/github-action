@@ -157,7 +157,7 @@ async function main(): Promise<void> {
       core.info(`Downloaded the results of ${count} shard(s).`);
     }
     const args = merge
-      ? buildMergeArgs({ version: runtime.version, folder: shardsDir, outputPath, failOn })
+      ? buildMergeArgs({ version: runtime.version, config, folder: shardsDir, outputPath, failOn })
       : [
           ...buildCliArgs({ version: runtime.version, config, input, outputPath, shard: shard && `${shard.index}/${shard.total}` }),
           ...(compare ? comparisonArgs({ compareTo, failOn, restored }) : []),
