@@ -4,7 +4,8 @@ import * as github from "@actions/github";
 import os from "os";
 import path from "path";
 import fs from "fs";
-import { buildCliArgs, runCli } from "./runCli.ts";
+import { buildCliArgs, buildMergeArgs, runCli } from "./runCli.ts";
+import { downloadShardResults, parseShardInputs, shardCacheJob, shardLabel, uploadShardResults } from "./shards.ts";
 import { excludeRunArtifacts, makeGit, type Git } from "./git.ts";
 import { canInstallCli5, nodeVersionWarning } from "./nodeVersion.ts";
 import { changedFiles, openPullRequest, prBase } from "./pullRequest.ts";
@@ -43,6 +44,7 @@ import {
   saveResults,
 } from "./previousResults.ts";
 import * as cache from "@actions/cache";
+import { DefaultArtifactClient } from "@actions/artifact";
 
 const meta = { dist_interface: "github-actions" };
 process.env["DOC_DETECTIVE_META"] = JSON.stringify(meta);
@@ -75,6 +77,10 @@ async function main(): Promise<void> {
     const issuePrompt = getAliasedInput("issue_prompt", "prompt", io) || DEFAULT_ISSUE_PROMPT;
     const failOn = parseFailOn(core.getInput("fail_on"));
     const compareTo = parseCompareTo(core.getInput("compare_to"), failOn);
+    const { shard, merge } = parseShardInputs(core.getInput("shard"), core.getInput("merge_shards"));
+    // Shard and merge jobs report once, from the merge job.
+    const reports = !shard;
+    const label = shard || merge ? shardLabel(core.getInput("matrix"), core.getInput("shard_group").trim()) : "";
 
     // Android emulator support: on Linux, grant KVM access so the emulator can
     // accelerate. Driven by the `android` input ("auto" | "true" | "false");
@@ -83,7 +89,8 @@ async function main(): Promise<void> {
     // bootstraps itself at test time.
     const androidInput = core.getInput("android");
     const roots = scanRoots({ input, config, cwd });
-    const androidDecision = shouldSetUpAndroid({
+    // The merge job runs no tests.
+    const androidDecision = merge ? { setUp: false, reason: "merging shard results" } : shouldSetUpAndroid({
       androidInput,
       platform: os.platform(),
       roots,
@@ -115,7 +122,7 @@ async function main(): Promise<void> {
     const cacheOn = core.getInput("cache").trim().toLowerCase() !== "false";
     const runtime = cacheOn ? await restoreRuntimeCache(version, cwd, config, node?.stdout ?? "") : { version };
     // After the runtime entry, which holds the record of WebDriverAgent builds.
-    const ios = shouldCacheIos({ cacheOn, version, available: cache.isFeatureAvailable(), platform: os.platform(), roots })
+    const ios = !merge && shouldCacheIos({ cacheOn, version, available: cache.isFeatureAvailable(), platform: os.platform(), roots })
       ? await restoreIosCache(resolveCacheRoot({ cwd, config }))
       : undefined;
 
@@ -129,17 +136,39 @@ async function main(): Promise<void> {
     const previous = {
       cache,
       file: previousResultsPath(runnerTemp),
-      prefix: resultsKeyPrefix({ platform: os.platform(), config, input, cwd, env: process.env }),
+      // One job name per suite for its shards and their merge, so shards restore what the merge saved.
+      prefix: resultsKeyPrefix({
+        platform: os.platform(),
+        config,
+        input,
+        cwd,
+        env: shard || merge ? { ...process.env, GITHUB_JOB: shardCacheJob(label) } : process.env,
+      }),
       warning: core.warning,
     };
     const cacheResults = compareTo !== "false" && cache.isFeatureAvailable();
+    // The shards compared; `merge` carries their comparisons over.
     const restored =
-      compare && compareTo === "previous" && cacheResults ? await restorePreviousResults(previous) : undefined;
+      !merge && compare && compareTo === "previous" && cacheResults ? await restorePreviousResults(previous) : undefined;
     if (restored) core.info("Comparing with the previous results from the cache.");
-    const args = [
-      ...buildCliArgs({ version: runtime.version, config, input, outputPath }),
-      ...(compare ? comparisonArgs({ compareTo, failOn, restored }) : []),
-    ];
+    // A fresh folder per merge, so no earlier download leaks into it.
+    const shardsDir = merge ? fs.mkdtempSync(path.join(runnerTemp, "doc-detective-shards-")) : "";
+    if (merge) {
+      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir }).catch(
+        async (error) => {
+          // As when the CLI fails: don't leave an earlier run's results showing.
+          if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
+          throw error;
+        }
+      );
+      core.info(`Downloaded the results of ${count} shard(s).`);
+    }
+    const args = merge
+      ? buildMergeArgs({ version: runtime.version, config, folder: shardsDir, outputPath, failOn })
+      : [
+          ...buildCliArgs({ version: runtime.version, config, input, outputPath, shard: shard && `${shard.index}/${shard.total}` }),
+          ...(compare ? comparisonArgs({ compareTo, failOn, restored }) : []),
+        ];
 
     // Git runs in working_directory, like Doc Detective. The run folder and
     // reports land under the config's outputDir, so keep them out of git.
@@ -165,12 +194,22 @@ async function main(): Promise<void> {
       cwd,
     }).catch(async (error) => {
       // So the comment doesn't keep showing an earlier run's results.
-      await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
+      if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
       throw error;
     });
     core.setOutput("results", results);
     core.setOutput("comparison", results?.comparison ? JSON.stringify(results.comparison) : "");
-    if (cacheResults) {
+    if (shard) {
+      const name = await uploadShardResults({
+        client: new DefaultArtifactClient(),
+        output: outputPath,
+        shard,
+        label,
+        dir: path.resolve(runnerTemp, "doc-detective-shard-upload"),
+      });
+      core.info(`Uploaded this shard's results as the artifact \`${name}\`.`);
+    }
+    if (cacheResults && reports) {
       await saveResults({
         ...previous,
         output: outputPath,
@@ -182,7 +221,7 @@ async function main(): Promise<void> {
     await saveIosCache(ios);
 
     // Create a pull request if there are changed files
-    if (core.getInput("create_pr_on_change") == "true") {
+    if (core.getInput("create_pr_on_change") == "true" && !shard && !merge) {
       core.info("Checking for changed files.");
       const prPaths = listInput("pr_paths");
       let status = "";
@@ -207,7 +246,7 @@ async function main(): Promise<void> {
     }
 
     // Create an issue if there are failing tests
-    if (results?.summary?.specs?.fail > 0) {
+    if (reports && results?.summary?.specs?.fail > 0) {
       if (core.getInput("create_issue_on_fail") == "true") {
         // Create an issue if there are failing tests
         try {
@@ -236,7 +275,7 @@ async function main(): Promise<void> {
     }
 
     const outcome = decideOutcome({ exitCode, exitOnFail });
-    await commentOnPullRequest(readRunSummary(results?.runDir, runURL, outcome.reason));
+    if (reports) await commentOnPullRequest(readRunSummary(results?.runDir, runURL, outcome.reason));
     if (outcome.fail) core.setFailed(outcome.reason);
     else core.info(outcome.reason);
   } catch (error) {

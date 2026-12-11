@@ -1,0 +1,175 @@
+# Split a Doc Detective run across runners and merge the results.
+# See "Split a run across machines" in README.md.
+name: Doc Detective (sharded)
+
+on:
+  workflow_call:
+    inputs:
+      input:
+        description: Passed to the action's `input`.
+        type: string
+        default: "."
+      config:
+        description: Passed to the action's `config`.
+        type: string
+        default: ""
+      version:
+        description: Passed to the action's `version`.
+        type: string
+        default: "5"
+      shards:
+        description: How many shards, a whole number, or `auto` for one shard per 10 specs, up to `max_shards`.
+        type: string
+        default: auto
+      max_shards:
+        description: The most shards `auto` picks.
+        type: number
+        default: 8
+      group:
+        description: Names this suite, so two calls in one workflow run keep their shards and comparison results apart. Defaults to the `input` and `config` values.
+        type: string
+        default: ""
+      setup:
+        description: A shell command each shard runs before its tests, such as `npm ci`. It runs as written, so set it to a literal, trusted command. Never build it from an expression that includes user-controlled data, such as a pull request title or a `workflow_dispatch` input.
+        type: string
+        default: ""
+      android:
+        description: Passed to each shard as the action's `android` input.
+        type: string
+        default: auto
+      runs_on:
+        description: The runner for every job.
+        type: string
+        default: ubuntu-latest
+      create_issue_on_fail:
+        description: Passed to the action's `create_issue_on_fail`.
+        type: boolean
+        default: false
+      fail_on:
+        description: Passed to the action's `fail_on`.
+        type: string
+        default: any
+      compare_to:
+        description: Passed to the action's `compare_to`.
+        type: string
+        default: previous
+    outputs:
+      results:
+        description: JSON-formatted results of the merged run.
+        value: ${{ jobs.merge.outputs.results }}
+      comparison:
+        description: JSON-formatted comparison with the earlier run. Empty when the run wasn't compared.
+        value: ${{ jobs.merge.outputs.comparison }}
+      issue_url:
+        description: URL of the created or updated GitHub issue.
+        value: ${{ jobs.merge.outputs.issue_url }}
+
+# Inside a reusable workflow, `uses: ./` resolves against the caller's checkout,
+# not this repository, so the jobs reference the action by its major tag.
+jobs:
+  plan:
+    runs-on: ${{ inputs.runs_on }}
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      total: ${{ steps.plan.outputs.total }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: plan
+        shell: bash
+        env:
+          DD_VERSION: ${{ inputs.version }}
+          DD_INPUT: ${{ inputs.input }}
+          DD_CONFIG: ${{ inputs.config }}
+          SHARDS: ${{ inputs.shards }}
+          MAX_SHARDS: ${{ inputs.max_shards }}
+        run: |
+          set -euo pipefail
+          if [ -n "$DD_VERSION" ]; then pkg="doc-detective@$DD_VERSION"; else pkg="doc-detective"; fi
+          args=(--input "$DD_INPUT" --dry-run --json --shard 1/1)
+          if [ -n "$DD_CONFIG" ]; then args+=(--config "$DD_CONFIG"); fi
+          npx --yes "$pkg" "${args[@]}" > "$RUNNER_TEMP/dd-plan.json"
+          # ponytail: fixed 10 specs per shard; size by duration once results carry trustworthy timings
+          PLAN="$RUNNER_TEMP/dd-plan.json" node <<'JS'
+          const fs = require("fs");
+          const runSpecs = JSON.parse(fs.readFileSync(process.env.PLAN, "utf8")).shard.runSpecs;
+          const max = process.env.MAX_SHARDS.trim();
+          if (!/^[1-9]\d*$/.test(max)) {
+            console.error(`Couldn't read \`max_shards\`: set it to a whole number of 1 or more, not \`${max}\`.`);
+            process.exit(2);
+          }
+          const want = process.env.SHARDS.trim().toLowerCase();
+          let total;
+          if (want === "auto") total = Math.min(Number(max), Math.max(1, Math.ceil(runSpecs / 10)));
+          else if (/^[1-9]\d*$/.test(want)) total = Number(want);
+          else {
+            console.error(`Couldn't read \`shards\`: set it to a whole number or \`auto\`, not \`${want}\`.`);
+            process.exit(2);
+          }
+          // A plain array of indexes: the shard job's `matrix.shard` takes each one.
+          const matrix = JSON.stringify(Array.from({ length: total }, (_, i) => i + 1));
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${matrix}\ntotal=${total}\n`);
+          console.log(`${runSpecs} spec(s) in ${total} shard(s).`);
+          JS
+
+  shard:
+    needs: plan
+    runs-on: ${{ inputs.runs_on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Passed through the environment so `${{ }}` can't inject YAML or shell
+      # source. Bash still evaluates the command and its metacharacters, so
+      # `setup` must be a trusted command (see the input).
+      - if: inputs.setup != ''
+        shell: bash
+        env:
+          SETUP: ${{ inputs.setup }}
+        run: bash -eo pipefail -c "$SETUP"
+      - uses: doc-detective/github-action@v2
+        with:
+          version: ${{ inputs.version }}
+          input: ${{ inputs.input }}
+          config: ${{ inputs.config }}
+          fail_on: ${{ inputs.fail_on }}
+          compare_to: ${{ inputs.compare_to }}
+          android: ${{ inputs.android }}
+          shard: "${{ matrix.shard }}/${{ needs.plan.outputs.total }}"
+          shard_group: ${{ inputs.group || format('{0}|{1}', inputs.input, inputs.config) }}
+          # An explicit `group` joins the matrix, so two calls get separate PR
+          # comments. Shard and merge agree once the `shard` key is dropped.
+          matrix: ${{ inputs.group != '' && format('{{"group":{0},"shard":{1}}}', toJSON(inputs.group), matrix.shard) || toJSON(matrix) }}
+
+  merge:
+    if: always() && needs.plan.result == 'success'
+    needs: [plan, shard]
+    runs-on: ${{ inputs.runs_on }}
+    outputs:
+      results: ${{ steps.merge.outputs.results }}
+      comparison: ${{ steps.merge.outputs.comparison }}
+      issue_url: ${{ steps.merge.outputs.issue_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: merge
+        uses: doc-detective/github-action@v2
+        with:
+          version: ${{ inputs.version }}
+          input: ${{ inputs.input }}
+          config: ${{ inputs.config }}
+          fail_on: ${{ inputs.fail_on }}
+          compare_to: ${{ inputs.compare_to }}
+          create_issue_on_fail: ${{ inputs.create_issue_on_fail }}
+          merge_shards: true
+          shard_group: ${{ inputs.group || format('{0}|{1}', inputs.input, inputs.config) }}
+          matrix: ${{ inputs.group != '' && format('{{"group":{0}}}', toJSON(inputs.group)) || 'null' }}

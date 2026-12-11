@@ -25,16 +25,19 @@ export function buildCliArgs({
   config,
   input,
   outputPath,
+  shard,
 }: {
   version: string;
   config: string;
   input: string;
   outputPath: string;
+  shard?: string;
 }): string[] {
   return [
-    version ? `doc-detective@${version}` : "doc-detective",
+    cliPackage(version),
     ...(config ? ["--config", config] : []),
     ...(input ? ["--input", input] : []),
+    ...(shard ? ["--shard", shard] : []),
     "--output",
     outputPath,
     // No `--output-dir`: the config's `outputDir` places the run folder and
@@ -42,6 +45,34 @@ export function buildCliArgs({
     // them out of git through `info/exclude` instead.
   ];
 }
+
+/** `doc-detective merge` over a folder of shard results. `--fail-on` only when `new`, as for a run. */
+export function buildMergeArgs({
+  version,
+  config,
+  folder,
+  outputPath,
+  failOn,
+}: {
+  version: string;
+  config?: string;
+  folder: string;
+  outputPath: string;
+  failOn: "any" | "new";
+}): string[] {
+  return [
+    cliPackage(version),
+    "merge",
+    folder,
+    // After `merge`: the subcommand only reads the flags that follow it.
+    ...(config ? ["--config", config] : []),
+    "--output",
+    outputPath,
+    ...(failOn === "new" ? ["--fail-on", "new"] : []),
+  ];
+}
+
+const cliPackage = (version: string) => (version ? `doc-detective@${version}` : "doc-detective");
 
 /**
  * Run the CLI and read its results, whatever it exits with. The caller decides

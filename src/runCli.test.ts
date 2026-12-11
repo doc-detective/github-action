@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { buildCliArgs, runCli } from "./runCli.ts";
+import { buildCliArgs, buildMergeArgs, runCli } from "./runCli.ts";
 
 function tmpPath(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dd-gha-cli-"));
@@ -143,4 +143,37 @@ test("runCli hands the arguments to exec untouched", async () => {
     cwd: ".",
   });
   assert.deepEqual(seen, ["npx", ["doc-detective@5", "--input", "my docs"]]);
+});
+
+test("buildCliArgs passes a shard through as --shard", () => {
+  assert.deepEqual(
+    buildCliArgs({ version: "5", config: "", input: "docs", outputPath: "o", shard: "2/4" }),
+    ["doc-detective@5", "--input", "docs", "--shard", "2/4", "--output", "o"]
+  );
+});
+
+test("buildMergeArgs merges a folder, adding --fail-on only for new", () => {
+  assert.deepEqual(buildMergeArgs({ version: "5", folder: "/t/shards dir", outputPath: "/t/o.json", failOn: "any" }), [
+    "doc-detective@5",
+    "merge",
+    "/t/shards dir",
+    "--output",
+    "/t/o.json",
+  ]);
+  assert.deepEqual(buildMergeArgs({ version: "", folder: "f", outputPath: "o", failOn: "new" }), [
+    "doc-detective",
+    "merge",
+    "f",
+    "--output",
+    "o",
+    "--fail-on",
+    "new",
+  ]);
+});
+
+test("buildMergeArgs passes the config, which sets merge's reporters and outputDir", () => {
+  assert.deepEqual(
+    buildMergeArgs({ version: "5", config: "my config.json", folder: "f", outputPath: "o", failOn: "any" }),
+    ["doc-detective@5", "merge", "f", "--config", "my config.json", "--output", "o"]
+  );
 });
