@@ -126,8 +126,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # Passed through the environment so the expression never becomes shell
-      # source; the command itself still runs as written (see the input).
+      # Passed through the environment so `${{ }}` can't inject YAML or shell
+      # source. Bash still evaluates the command and its metacharacters, so
+      # `setup` must be a trusted command (see the input).
       - if: inputs.setup != ''
         shell: bash
         env:
