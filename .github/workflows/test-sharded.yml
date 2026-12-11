@@ -1,0 +1,38 @@
+# Runs the sharded reusable workflow end to end with two shards.
+#
+# Manual only: `shard` and `merge_shards` need Doc Detective 5.14.0 or later,
+# so this can't pass until that release is on npm. It also runs the published
+# `doc-detective/github-action@v2` (see sharded.yml), not this branch's action.
+# Add `pull_request` once both are true.
+name: Test sharded workflow
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sharded:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/sharded.yml
+    secrets: inherit
+    with:
+      config: ./artifacts/.doc-detective.json
+      input: ./artifacts/tests.spec.yaml,./artifacts/doc-content-inline-tests.md
+      shards: "2"
+
+  check:
+    needs: sharded
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assert the merged results cover both shards
+        env:
+          RESULTS: ${{ needs.sharded.outputs.results }}
+        run: |
+          node -e '
+            const r = JSON.parse(process.env.RESULTS);
+            if (r.shards?.total !== 2 || r.shards?.merged !== 2) {
+              console.error("Expected merged results from 2 shards, got " + JSON.stringify(r.shards) + ".");
+              process.exit(1);
+            }
+          '
