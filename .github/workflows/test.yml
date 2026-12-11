@@ -11,15 +11,16 @@ on:
   workflow_dispatch:
   workflow_call:
 
-# A label event for a label that isn't ci:* can't change what runs: it gets
+# A label event for any label but ci:windows, ci:macos, or ci:all-os can't
+# change what runs: it gets
 # its own group, so it doesn't cancel the run in progress, and its jobs skip.
 concurrency:
-  group: integration-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'ci:') && format('-ignored-{0}', github.run_id) || '' }}
+  group: integration-${{ github.event.pull_request.number || github.run_id }}${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name) && format('-ignored-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   pass-tests:
-    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'ci:')) }}
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name)) }}
     runs-on: ${{ matrix.os }}
     strategy:
       # On a pull request every leg runs to the end; before a release one red leg is enough.
@@ -38,7 +39,7 @@ jobs:
           input: ./artifacts/doc-content-inline-tests.md
 
   fail-tests:
-    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'ci:')) }}
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name)) }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: ${{ github.event_name != 'pull_request' }}
@@ -68,7 +69,7 @@ jobs:
           exit 1
 
   compare-runs:
-    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'ci:')) }}
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name)) }}
     runs-on: ubuntu-latest
     name: Compare with an earlier run
     steps:
@@ -140,7 +141,7 @@ jobs:
 
   comment-on-pr:
     # A fork's pull request gets a read-only token, so it gets no comment.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'ci:'))
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name))
     runs-on: ubuntu-latest
     strategy:
       matrix:
