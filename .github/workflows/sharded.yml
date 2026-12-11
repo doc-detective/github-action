@@ -30,9 +30,13 @@ on:
         type: string
         default: ""
       setup:
-        description: A shell command each shard runs before its tests, such as `npm ci`.
+        description: A shell command each shard runs before its tests, such as `npm ci`. It runs as written, so set it to a literal, trusted command. Never build it from an expression that includes user-controlled data, such as a pull request title or a `workflow_dispatch` input.
         type: string
         default: ""
+      android:
+        description: Passed to each shard as the action's `android` input.
+        type: string
+        default: auto
       runs_on:
         description: The runner for every job.
         type: string
@@ -104,6 +108,7 @@ jobs:
             console.error(`Couldn't read \`shards\`: set it to a whole number or \`auto\`, not \`${want}\`.`);
             process.exit(2);
           }
+          // A plain array of indexes: the shard job's `matrix.shard` takes each one.
           const matrix = JSON.stringify(Array.from({ length: total }, (_, i) => i + 1));
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${matrix}\ntotal=${total}\n`);
           console.log(`${runSpecs} spec(s) in ${total} shard(s).`);
@@ -121,9 +126,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # Passed through the environment so the expression never becomes shell
+      # source; the command itself still runs as written (see the input).
       - if: inputs.setup != ''
         shell: bash
-        run: ${{ inputs.setup }}
+        env:
+          SETUP: ${{ inputs.setup }}
+        run: bash -c "$SETUP"
       - uses: doc-detective/github-action@v2
         with:
           version: ${{ inputs.version }}
@@ -131,6 +140,7 @@ jobs:
           config: ${{ inputs.config }}
           fail_on: ${{ inputs.fail_on }}
           compare_to: ${{ inputs.compare_to }}
+          android: ${{ inputs.android }}
           shard: "${{ matrix.shard }}/${{ needs.plan.outputs.total }}"
           shard_group: ${{ inputs.group || format('{0}|{1}', inputs.input, inputs.config) }}
 

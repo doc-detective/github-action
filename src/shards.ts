@@ -103,6 +103,8 @@ export async function downloadShardResults({
   label: string;
   dir: string;
 }): Promise<number> {
+  // Matches any total. Two shard sets with one label but different totals
+  // would both download; `doc-detective merge` then refuses the mix.
   const pattern = new RegExp(`^doc-detective-shard-\\d+-of-\\d+${label ? `-${label}` : ""}$`);
   // `latest` keeps only the newest of each name, so a re-run shard replaces its earlier upload.
   const { artifacts } = await client.listArtifacts({ latest: true });

@@ -93,12 +93,13 @@ Its inputs:
 | `max_shards` | `8` | The most shards `auto` picks. |
 | `group` | | Names this suite, so two calls in one workflow run keep their shards and comparison results apart. Defaults to the `input` and `config` values, so calls with different inputs are already apart. |
 | `setup` | | A shell command each shard runs before its tests, such as `npm ci`. |
+| `android` | `auto` | Passed to each shard as the action's `android` input. |
 | `runs_on` | `ubuntu-latest` | The runner for every job. |
 | `create_issue_on_fail` | `false` | Passed to the action's [`create_issue_on_fail`](#create_issue_on_fail-default-false). |
 | `fail_on` | `any` | Passed to the action's [`fail_on`](#fail_on-default-any). |
 | `compare_to` | `previous` | Passed to the action's [`compare_to`](#compare_to-default-previous). |
 
-It outputs `results`, `comparison`, and `issue_url`, as the action does. Give the calling job `issues: write` when `create_issue_on_fail` is `true`. Secrets passed with `secrets: inherit` aren't exposed to the tests as environment variables. For specs that need secrets, use the building blocks below and set `env:` on the job.
+It outputs `results`, `comparison`, and `issue_url`, as the action does. A called workflow can only use the permissions its caller grants, so give the calling job `contents: read` and `pull-requests: write` (for the results comment), plus `issues: write` when `create_issue_on_fail` is `true`. `setup` runs as written: set it to a literal, trusted command, never to an expression that includes user-controlled data. Secrets passed with `secrets: inherit` aren't exposed to the tests as environment variables. For specs that need secrets, use the building blocks below and set `env:` on the job.
 
 To shard inside your own workflow, for example alongside an OS matrix, use the action's building blocks. Each shard job sets [`shard`](#shard) and uploads its results as an artifact. A merge job sets [`merge_shards`](#merge_shards-default-false), downloads them, and reports once: outputs, pull request comment, issue, and results for the next comparison. A merge job pairs with the shard jobs whose matrix, without `shard`, and [`shard_group`](#shard_group) match its own, so here each OS gets its own merge. To shard two suites in one workflow, give each suite's jobs their own `shard_group`:
 
