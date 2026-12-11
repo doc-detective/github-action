@@ -29,6 +29,9 @@ jobs:
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:all-os')) && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["ubuntu-latest"{0}{1}]', contains(github.event.pull_request.labels.*.name, 'ci:windows') && ',"windows-latest"' || '', contains(github.event.pull_request.labels.*.name, 'ci:macos') && ',"macos-latest"' || '')) }}
 
     name: Pass tests
+    # Called from release.yml, a job without its own permissions inherits the release token.
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - name: Run Doc Detective
@@ -72,6 +75,8 @@ jobs:
     if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !contains(fromJSON('["ci:windows","ci:macos","ci:all-os"]'), github.event.label.name)) }}
     runs-on: ubuntu-latest
     name: Compare with an earlier run
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 

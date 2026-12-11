@@ -57,7 +57,17 @@ test("a pull request runs the integration legs on Ubuntu unless a ci:* label add
   assert.deepEqual(wf.on.pull_request.types.sort(), ["labeled", "opened", "reopened", "synchronize", "unlabeled"]);
   for (const job of ["pass-tests", "fail-tests"]) {
     const os = wf.jobs[job].strategy.matrix.os;
+    // The matrix is a GitHub expression, whose string literals are single-quoted.
     for (const label of ["ci:all-os", "ci:windows", "ci:macos"]) assert.ok(os.includes(`'${label}'`), `${job}: ${label}`);
     assert.match(os, /github\.event_name != 'pull_request'/);
   }
+});
+
+test("jobs the release calls get no write access they don't need (ADR 01002)", () => {
+  const read = (f) => parse(fs.readFileSync(path.join(root, ".github/workflows", f), "utf8"));
+  // A called job without its own `permissions` inherits release.yml's write token.
+  assert.deepEqual(read("release.yml").jobs.unit.permissions, { contents: "read" });
+  const test = read("test.yml");
+  for (const job of ["pass-tests", "compare-runs"])
+    assert.deepEqual(test.jobs[job].permissions, { contents: "read" }, job);
 });

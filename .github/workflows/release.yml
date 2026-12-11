@@ -21,6 +21,9 @@ jobs:
   # unless a ci:* label adds an OS, so this is where Windows and macOS gate.
   unit:
     uses: ./.github/workflows/ci.yml
+    # Tests need no write access; only `release` does.
+    permissions:
+      contents: read
 
   integration:
     uses: ./.github/workflows/test.yml
