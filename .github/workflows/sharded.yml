@@ -25,6 +25,10 @@ on:
         description: The most shards `auto` picks.
         type: number
         default: 8
+      group:
+        description: Names this suite, so two calls in one workflow run keep their shards and comparison results apart. Defaults to the `input` and `config` values.
+        type: string
+        default: ""
       setup:
         description: A shell command each shard runs before its tests, such as `npm ci`.
         type: string
@@ -87,9 +91,14 @@ jobs:
           PLAN="$RUNNER_TEMP/dd-plan.json" node <<'JS'
           const fs = require("fs");
           const runSpecs = JSON.parse(fs.readFileSync(process.env.PLAN, "utf8")).shard.runSpecs;
+          const max = process.env.MAX_SHARDS.trim();
+          if (!/^[1-9]\d*$/.test(max)) {
+            console.error(`Couldn't read \`max_shards\`: set it to a whole number of 1 or more, not \`${max}\`.`);
+            process.exit(2);
+          }
           const want = process.env.SHARDS.trim().toLowerCase();
           let total;
-          if (want === "auto") total = Math.min(Number(process.env.MAX_SHARDS), Math.max(1, Math.ceil(runSpecs / 10)));
+          if (want === "auto") total = Math.min(Number(max), Math.max(1, Math.ceil(runSpecs / 10)));
           else if (/^[1-9]\d*$/.test(want)) total = Number(want);
           else {
             console.error(`Couldn't read \`shards\`: set it to a whole number or \`auto\`, not \`${want}\`.`);
@@ -123,6 +132,7 @@ jobs:
           fail_on: ${{ inputs.fail_on }}
           compare_to: ${{ inputs.compare_to }}
           shard: "${{ matrix.shard }}/${{ needs.plan.outputs.total }}"
+          shard_group: ${{ inputs.group || format('{0}|{1}', inputs.input, inputs.config) }}
 
   merge:
     if: always() && needs.plan.result == 'success'
@@ -147,3 +157,4 @@ jobs:
           compare_to: ${{ inputs.compare_to }}
           create_issue_on_fail: ${{ inputs.create_issue_on_fail }}
           merge_shards: true
+          shard_group: ${{ inputs.group || format('{0}|{1}', inputs.input, inputs.config) }}

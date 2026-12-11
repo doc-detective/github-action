@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { matrixLabel } from "./prComment.ts";
@@ -19,25 +20,45 @@ export function parseShardInputs(shard: string, mergeShards: string): { shard?: 
   return { shard: { index, total }, merge };
 }
 
+/** A value with object keys sorted at every depth, so equal matrices stringify alike. */
+const canonical = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(canonical)
+    : v && typeof v === "object"
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])]))
+      : v;
+
 /**
- * The `matrix` input without its `shard` key, as a slug, so a shard job and the
- * merge job, whose matrix has no `shard`, pair up. Empty for no matrix.
+ * The `matrix` input without its `shard` key, plus `shard_group`, as a readable
+ * slug and a digest, so a shard job and the merge job, whose matrix has no
+ * `shard`, pair up, and matrices that slug alike don't. Empty for no matrix and
+ * no group.
  */
-export function shardLabel(matrix: string): string {
-  let value = matrix;
+export function shardLabel(matrix: string, group: string): string {
+  let value: unknown = matrix.trim();
   try {
-    const parsed = JSON.parse(matrix);
-    if (parsed && typeof parsed === "object") {
-      delete parsed.shard;
-      value = JSON.stringify(parsed);
-    }
+    value = JSON.parse(matrix);
   } catch {
     // Not JSON: a custom `matrix` value, used as is.
   }
-  return matrixLabel(value)
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const { shard: _shard, ...rest } = value as Record<string, unknown>;
+    value = Object.keys(rest).length ? canonical(rest) : null;
+  }
+  if ((value === null || value === "") && !group) return "";
+  const readable = [value === null ? "" : matrixLabel(JSON.stringify(value)), group]
+    .join(" ")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+    .slice(0, 50)
+    .replace(/^-+|-+$/g, "");
+  const digest = crypto.createHash("sha256").update(JSON.stringify([value, group])).digest("hex").slice(0, 8);
+  return readable ? `${readable}-${digest}` : digest;
+}
+
+/** The job name in the compare-cache key: one per suite, shared by its shards and their merge. */
+export function shardCacheJob(label: string): string {
+  return label ? `sharded-${label}` : "sharded";
 }
 
 export function shardArtifactName(shard: Shard, label: string): string {

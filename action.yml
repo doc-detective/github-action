@@ -72,13 +72,17 @@ inputs:
     required: false
     default: any
   shard:
-    description: 'Run one slice of the specs, as `<index>/<total>`, like `1/4`, and upload the results as the artifact `doc-detective-shard-<index>-of-<total>`, followed by the matrix values other than `shard`, for a `merge_shards` job to combine. A shard job doesn''t comment on the pull request, open an issue or pull request, or save results for the next comparison: the merge job does. Can''t be set with `merge_shards`. Needs Doc Detective 5.14.0 or later.'
+    description: 'Run one slice of the specs, as `<index>/<total>`, like `1/4`, and upload the results as the artifact `doc-detective-shard-<index>-of-<total>`, followed by a label made from the matrix values other than `shard` and from `shard_group`, for a `merge_shards` job to combine. A shard job doesn''t comment on the pull request, open an issue or pull request, or save results for the next comparison: the merge job does. Can''t be set with `merge_shards`. Needs Doc Detective 5.14.0 or later.'
     required: false
     default: ""
   merge_shards:
-    description: 'Merge the results the `shard` jobs of this workflow run uploaded, instead of running tests, then report them like a run: outputs, pull request comment, issue on failure, and results for the next comparison. Pairs with the shard jobs whose matrix, without `shard`, matches this job''s. Give it the same `config`, `input`, and `working_directory` as the shards, on the same OS. Can''t be set with `shard`. Needs Doc Detective 5.14.0 or later.'
+    description: 'Merge the results the `shard` jobs of this workflow run uploaded, instead of running tests, then report them like a run: outputs, pull request comment, issue on failure, and results for the next comparison. Pairs with the shard jobs whose matrix, without `shard`, and `shard_group` match this job''s. Give it the same `config`, `input`, and `working_directory` as the shards, on the same OS. Can''t be set with `shard`. Needs Doc Detective 5.14.0 or later.'
     required: false
     default: "false"
+  shard_group:
+    description: 'Names a sharded suite, so two suites sharded in one workflow run keep their results, and their results for the next comparison, apart. Set the same value on a suite''s `shard` and `merge_shards` jobs. Needs Doc Detective 5.14.0 or later.'
+    required: false
+    default: ""
   create_issue_on_fail:
     description: File a GitHub issue if one or more tests fails. If an open issue has the same `issue_title` and the first of `issue_labels`, the action replaces that issue's body instead of opening another. Default is "false".
     required: false

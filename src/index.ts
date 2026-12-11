@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import fs from "fs";
 import { buildCliArgs, buildMergeArgs, runCli } from "./runCli.ts";
-import { downloadShardResults, parseShardInputs, shardLabel, uploadShardResults } from "./shards.ts";
+import { downloadShardResults, parseShardInputs, shardCacheJob, shardLabel, uploadShardResults } from "./shards.ts";
 import { excludeRunArtifacts, makeGit, type Git } from "./git.ts";
 import { canInstallCli5, nodeVersionWarning } from "./nodeVersion.ts";
 import { changedFiles, openPullRequest, prBase } from "./pullRequest.ts";
@@ -80,7 +80,7 @@ async function main(): Promise<void> {
     const { shard, merge } = parseShardInputs(core.getInput("shard"), core.getInput("merge_shards"));
     // Shard and merge jobs report once, from the merge job.
     const reports = !shard;
-    const label = shard || merge ? shardLabel(core.getInput("matrix")) : "";
+    const label = shard || merge ? shardLabel(core.getInput("matrix"), core.getInput("shard_group").trim()) : "";
 
     // Android emulator support: on Linux, grant KVM access so the emulator can
     // accelerate. Driven by the `android` input ("auto" | "true" | "false");
@@ -136,13 +136,13 @@ async function main(): Promise<void> {
     const previous = {
       cache,
       file: previousResultsPath(runnerTemp),
-      // One job name for shards and their merge, so shards restore what the merge saved.
+      // One job name per suite for its shards and their merge, so shards restore what the merge saved.
       prefix: resultsKeyPrefix({
         platform: os.platform(),
         config,
         input,
         cwd,
-        env: shard || merge ? { ...process.env, GITHUB_JOB: "sharded" } : process.env,
+        env: shard || merge ? { ...process.env, GITHUB_JOB: shardCacheJob(label) } : process.env,
       }),
       warning: core.warning,
     };
@@ -151,7 +151,8 @@ async function main(): Promise<void> {
     const restored =
       !merge && compare && compareTo === "previous" && cacheResults ? await restorePreviousResults(previous) : undefined;
     if (restored) core.info("Comparing with the previous results from the cache.");
-    const shardsDir = path.resolve(runnerTemp, "doc-detective-shards");
+    // A fresh folder per merge, so no earlier download leaks into it.
+    const shardsDir = merge ? fs.mkdtempSync(path.join(runnerTemp, "doc-detective-shards-")) : "";
     if (merge) {
       const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir });
       core.info(`Downloaded the results of ${count} shard(s).`);

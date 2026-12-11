@@ -4082,11 +4082,11 @@ var require_util2 = __commonJS({
     var { isUint8Array } = require("node:util/types");
     var { webidl } = require_webidl();
     var supportedHashes = [];
-    var crypto8;
+    var crypto9;
     try {
-      crypto8 = require("node:crypto");
+      crypto9 = require("node:crypto");
       const possibleRelevantHashes = ["sha256", "sha384", "sha512"];
-      supportedHashes = crypto8.getHashes().filter((hash) => possibleRelevantHashes.includes(hash));
+      supportedHashes = crypto9.getHashes().filter((hash) => possibleRelevantHashes.includes(hash));
     } catch {
     }
     function responseURL(response) {
@@ -4359,7 +4359,7 @@ var require_util2 = __commonJS({
       }
     }
     function bytesMatch(bytes, metadataList) {
-      if (crypto8 === void 0) {
+      if (crypto9 === void 0) {
         return true;
       }
       const parsedMetadata = parseMetadata(metadataList);
@@ -4374,7 +4374,7 @@ var require_util2 = __commonJS({
       for (const item of metadata2) {
         const algorithm = item.algo;
         const expectedValue = item.hash;
-        let actualValue = crypto8.createHash(algorithm).update(bytes).digest("base64");
+        let actualValue = crypto9.createHash(algorithm).update(bytes).digest("base64");
         if (actualValue[actualValue.length - 1] === "=") {
           if (actualValue[actualValue.length - 2] === "=") {
             actualValue = actualValue.slice(0, -2);
@@ -5438,8 +5438,8 @@ var require_body = __commonJS({
     var { multipartFormDataParser } = require_formdata_parser();
     var random;
     try {
-      const crypto8 = require("node:crypto");
-      random = (max) => crypto8.randomInt(0, max);
+      const crypto9 = require("node:crypto");
+      random = (max) => crypto9.randomInt(0, max);
     } catch {
       random = (max) => Math.floor(Math.random(max));
     }
@@ -17078,13 +17078,13 @@ var require_frame = __commonJS({
     "use strict";
     var { maxUnsigned16Bit } = require_constants5();
     var BUFFER_SIZE = 16386;
-    var crypto8;
+    var crypto9;
     var buffer3 = null;
     var bufIdx = BUFFER_SIZE;
     try {
-      crypto8 = require("node:crypto");
+      crypto9 = require("node:crypto");
     } catch {
-      crypto8 = {
+      crypto9 = {
         // not full compatibility, but minimum.
         randomFillSync: function randomFillSync(buffer4, _offset, _size) {
           for (let i = 0; i < buffer4.length; ++i) {
@@ -17097,7 +17097,7 @@ var require_frame = __commonJS({
     function generateMask() {
       if (bufIdx === BUFFER_SIZE) {
         bufIdx = 0;
-        crypto8.randomFillSync(buffer3 ??= Buffer.allocUnsafe(BUFFER_SIZE), 0, BUFFER_SIZE);
+        crypto9.randomFillSync(buffer3 ??= Buffer.allocUnsafe(BUFFER_SIZE), 0, BUFFER_SIZE);
       }
       return [buffer3[bufIdx++], buffer3[bufIdx++], buffer3[bufIdx++], buffer3[bufIdx++]];
     }
@@ -17169,9 +17169,9 @@ var require_connection = __commonJS({
     var { Headers: Headers2, getHeadersList } = require_headers();
     var { getDecodeSplit } = require_util2();
     var { WebsocketFrameSend } = require_frame();
-    var crypto8;
+    var crypto9;
     try {
-      crypto8 = require("node:crypto");
+      crypto9 = require("node:crypto");
     } catch {
     }
     function establishWebSocketConnection(url2, protocols, client2, ws, onEstablish, options) {
@@ -17191,7 +17191,7 @@ var require_connection = __commonJS({
         const headersList = getHeadersList(new Headers2(options.headers));
         request2.headersList = headersList;
       }
-      const keyValue = crypto8.randomBytes(16).toString("base64");
+      const keyValue = crypto9.randomBytes(16).toString("base64");
       request2.headersList.append("sec-websocket-key", keyValue);
       request2.headersList.append("sec-websocket-version", "13");
       for (const protocol of protocols) {
@@ -17221,7 +17221,7 @@ var require_connection = __commonJS({
             return;
           }
           const secWSAccept = response.headersList.get("Sec-WebSocket-Accept");
-          const digest = crypto8.createHash("sha1").update(keyValue + uid).digest("base64");
+          const digest = crypto9.createHash("sha1").update(keyValue + uid).digest("base64");
           if (secWSAccept !== digest) {
             failWebsocketConnection(ws, "Incorrect hash received in Sec-WebSocket-Accept header.");
             return;
@@ -93811,6 +93811,7 @@ async function runCli({
 }
 
 // src/shards.ts
+var import_crypto2 = __toESM(require("crypto"));
 var import_fs6 = __toESM(require("fs"));
 var import_path2 = __toESM(require("path"));
 
@@ -93999,17 +94000,24 @@ function parseShardInputs(shard, mergeShards) {
   }
   return { shard: { index, total }, merge: merge2 };
 }
-function shardLabel(matrix) {
-  let value = matrix;
+var canonical = (v) => Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical(v[k])])) : v;
+function shardLabel(matrix, group) {
+  let value = matrix.trim();
   try {
-    const parsed = JSON.parse(matrix);
-    if (parsed && typeof parsed === "object") {
-      delete parsed.shard;
-      value = JSON.stringify(parsed);
-    }
+    value = JSON.parse(matrix);
   } catch {
   }
-  return matrixLabel(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const { shard: _shard, ...rest } = value;
+    value = Object.keys(rest).length ? canonical(rest) : null;
+  }
+  if ((value === null || value === "") && !group) return "";
+  const readable = [value === null ? "" : matrixLabel(JSON.stringify(value)), group].join(" ").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 50).replace(/^-+|-+$/g, "");
+  const digest = import_crypto2.default.createHash("sha256").update(JSON.stringify([value, group])).digest("hex").slice(0, 8);
+  return readable ? `${readable}-${digest}` : digest;
+}
+function shardCacheJob(label) {
+  return label ? `sharded-${label}` : "sharded";
 }
 function shardArtifactName(shard, label) {
   return `doc-detective-shard-${shard.index}-of-${shard.total}${label ? `-${label}` : ""}`;
@@ -94424,7 +94432,7 @@ ${accordionEntries.join("\n")}
 }
 
 // src/runtimeCache.ts
-var import_crypto2 = __toESM(require("crypto"));
+var import_crypto3 = __toESM(require("crypto"));
 var import_fs9 = __toESM(require("fs"));
 var import_os4 = __toESM(require("os"));
 var import_path5 = __toESM(require("path"));
@@ -94504,7 +94512,7 @@ function versionTag(version4, now) {
   const refreshesBrowsers = !import_semver2.default.valid(version4) || import_semver2.default.gte(version4, "5.3.0");
   return { tag: refreshesBrowsers ? version4 : `${version4}-w${Math.floor(now / WEEK_MS)}`, refreshesBrowsers };
 }
-var shortHash = (lines) => import_crypto2.default.createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 12);
+var shortHash = (lines) => import_crypto3.default.createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 12);
 function cacheKey(prefix2, version4, installedJson) {
   let lines = [];
   try {
@@ -94598,7 +94606,7 @@ function otherNpxDirs(npxRoot, version4) {
 }
 
 // src/previousResults.ts
-var import_crypto3 = __toESM(require("crypto"));
+var import_crypto4 = __toESM(require("crypto"));
 var import_fs10 = __toESM(require("fs"));
 var import_path6 = __toESM(require("path"));
 var import_semver3 = __toESM(require_semver2());
@@ -94625,7 +94633,7 @@ function resultsKeyPrefix({
   cwd,
   env
 }) {
-  const hash = import_crypto3.default.createHash("sha256").update(JSON.stringify([config, input, cwd])).digest("hex").slice(0, 12);
+  const hash = import_crypto4.default.createHash("sha256").update(JSON.stringify([config, input, cwd])).digest("hex").slice(0, 12);
   return `doc-detective-results-${platform2}-${env.GITHUB_JOB ?? ""}-${hash}-${prBase(env)}-`;
 }
 function resultsSaveKey(prefix2, env) {
@@ -97360,7 +97368,7 @@ function create(patterns, options) {
 }
 
 // node_modules/@actions/cache/lib/internal/cacheUtils.js
-var crypto5 = __toESM(require("crypto"), 1);
+var crypto6 = __toESM(require("crypto"), 1);
 var fs12 = __toESM(require("fs"), 1);
 var path15 = __toESM(require("path"), 1);
 var semver4 = __toESM(require_semver2(), 1);
@@ -97458,7 +97466,7 @@ function createTempDirectory() {
       }
       tempDirectory = path15.join(baseLocation, "actions", "temp");
     }
-    const dest = path15.join(tempDirectory, crypto5.randomUUID());
+    const dest = path15.join(tempDirectory, crypto6.randomUUID());
     yield mkdirP(dest);
     return dest;
   });
@@ -97566,7 +97574,7 @@ function getCacheVersion(paths, compressionMethod, enableCrossOsArchive = false)
     components.push("windows-only");
   }
   components.push(versionSalt);
-  return crypto5.createHash("sha256").update(components.join("|")).digest("hex");
+  return crypto6.createHash("sha256").update(components.join("|")).digest("hex");
 }
 function getRuntimeToken() {
   const token = process.env["ACTIONS_RUNTIME_TOKEN"];
@@ -137723,7 +137731,7 @@ function getUploadZipSpecification(filesToZip, rootDirectory) {
 }
 
 // node_modules/@actions/artifact/lib/internal/upload/blob-upload.js
-var crypto6 = __toESM(require("crypto"), 1);
+var crypto7 = __toESM(require("crypto"), 1);
 var stream2 = __toESM(require("stream"), 1);
 var __awaiter20 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
@@ -137787,7 +137795,7 @@ function uploadToBlobStorage(authenticatedUploadURL, uploadStream, contentType2)
     };
     let sha256Hash = void 0;
     const blobUploadStream = new stream2.PassThrough();
-    const hashStream = crypto6.createHash("sha256");
+    const hashStream = crypto7.createHash("sha256");
     uploadStream.pipe(blobUploadStream);
     uploadStream.pipe(hashStream).setEncoding("hex");
     info("Beginning upload of artifact content to blob storage");
@@ -138144,7 +138152,7 @@ function uploadArtifact(name, files, rootDirectory, options) {
 // node_modules/@actions/artifact/lib/internal/download/download-artifact.js
 var import_promises3 = __toESM(require("fs/promises"), 1);
 var fsSync = __toESM(require("fs"), 1);
-var crypto7 = __toESM(require("crypto"), 1);
+var crypto8 = __toESM(require("crypto"), 1);
 var stream4 = __toESM(require("stream"), 1);
 var path20 = __toESM(require("path"), 1);
 var import_unzip_stream = __toESM(require_unzip(), 1);
@@ -138245,7 +138253,7 @@ function streamExtractExternal(url_1, directory_1) {
         clearTimeout(timer);
         reject(error2);
       };
-      const hashStream = crypto7.createHash("sha256").setEncoding("hex");
+      const hashStream = crypto8.createHash("sha256").setEncoding("hex");
       const passThrough = new stream4.PassThrough().on("data", () => {
         timer.refresh();
       }).on("error", onError);
@@ -138984,7 +138992,7 @@ async function main() {
     const compareTo = parseCompareTo(getInput("compare_to"), failOn);
     const { shard, merge: merge2 } = parseShardInputs(getInput("shard"), getInput("merge_shards"));
     const reports = !shard;
-    const label = shard || merge2 ? shardLabel(getInput("matrix")) : "";
+    const label = shard || merge2 ? shardLabel(getInput("matrix"), getInput("shard_group").trim()) : "";
     const androidInput = getInput("android");
     const roots = scanRoots({ input, config, cwd });
     const androidDecision = merge2 ? { setUp: false, reason: "merging shard results" } : shouldSetUpAndroid({
@@ -139023,20 +139031,20 @@ async function main() {
     const previous = {
       cache: cache_exports,
       file: previousResultsPath(runnerTemp),
-      // One job name for shards and their merge, so shards restore what the merge saved.
+      // One job name per suite for its shards and their merge, so shards restore what the merge saved.
       prefix: resultsKeyPrefix({
         platform: import_os6.default.platform(),
         config,
         input,
         cwd,
-        env: shard || merge2 ? { ...process.env, GITHUB_JOB: "sharded" } : process.env
+        env: shard || merge2 ? { ...process.env, GITHUB_JOB: shardCacheJob(label) } : process.env
       }),
       warning
     };
     const cacheResults = compareTo !== "false" && isFeatureAvailable();
     const restored = !merge2 && compare && compareTo === "previous" && cacheResults ? await restorePreviousResults(previous) : void 0;
     if (restored) info("Comparing with the previous results from the cache.");
-    const shardsDir = import_path8.default.resolve(runnerTemp, "doc-detective-shards");
+    const shardsDir = merge2 ? import_fs12.default.mkdtempSync(import_path8.default.join(runnerTemp, "doc-detective-shards-")) : "";
     if (merge2) {
       const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir });
       info(`Downloaded the results of ${count} shard(s).`);

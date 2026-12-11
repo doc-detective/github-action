@@ -45,9 +45,13 @@ Behavior decided:
    `shard` that isn't two whole numbers with `1 <= index <= total` fails the step:
    ``Couldn't read `shard`: set it to `<index>/<total>`, like `1/4`, not `<value>`.`` Both need
    Doc Detective 5.14.0 or later.
-2. **Label.** Shard and merge jobs pair up through a label: the `matrix` input with its `shard` key
-   removed, made into a lowercase slug of letters, digits, and dashes. A null or empty matrix gives
-   no label. The merge job's matrix lacks the `shard` key, so both sides compute the same label.
+2. **Label.** Shard and merge jobs pair up through a label built from the `matrix` input with its
+   `shard` key removed, keys sorted at every depth, and the `shard_group` input (string, default
+   empty). The label is a readable slug of letters, digits, and dashes, at most 50 characters, then
+   the first 8 hex digits of a SHA-256 of the canonical matrix and group, so matrices that slug
+   alike still differ. A null or empty matrix with no group gives no label. The merge job's matrix
+   lacks the `shard` key, so both sides compute the same label. `shard_group` keeps two suites
+   sharded in one workflow run apart.
 3. **Shard mode.** The action runs as usual with `--shard`, sets the `results` output, then uploads
    the results JSON as the artifact `doc-detective-shard-<index>-of-<total>[-<label>]`, through
    `@actions/artifact`. It still restores the previous results for comparison. It skips the pull
@@ -55,7 +59,7 @@ Behavior decided:
    those belong to the merged run.
 4. **Merge mode.** The action lists this workflow run's artifacts named
    `doc-detective-shard-<n>-of-<total>[-<label>]` with an exactly matching label, downloads them to
-   one folder in the runner's temp directory, and runs `npx doc-detective merge <folder> --output
+   a fresh folder in the runner's temp directory, and runs `npx doc-detective merge <folder> --output
    <path>` through the same path as a normal run, adding `--fail-on new` when `fail_on` is `new`.
    `exit_on_fail` applies to the merge's exit code the way it applies to a run's. The action then
    sets `results` and `comparison`, comments on the pull request, files the issue on failure, and
@@ -63,14 +67,17 @@ Behavior decided:
    `create_pr_on_change`: the merge job runs no tests. No artifact found fails the step:
    ``Couldn't merge results: no shard results were uploaded in this workflow run. Run the shard
    jobs with `shard` first.`` An incomplete set fails in the CLI, which names what is missing.
-5. **Compare cache.** Shard and merge jobs use the job name `sharded` in the compare-cache key
-   instead of their own job names, so shards restore what the merge job saved. Like a normal run,
+5. **Compare cache.** Shard and merge jobs use the job name `sharded-<label>` (`sharded` with no
+   label) in the compare-cache key instead of their own job names, so shards restore what their
+   merge job saved and independent suites keep separate baselines. Like a normal run,
    the key also holds the OS, `config`, `input`, and `working_directory`, so the merge job uses the
    same values and OS as its shards.
 6. **Reusable workflow.** `.github/workflows/sharded.yml` (`on: workflow_call`) has three jobs.
    `plan` runs `doc-detective --dry-run --json --shard 1/1` and reads `shard.runSpecs`. With
    `shards: auto` it picks `min(max_shards, max(1, ceil(runSpecs / 10)))`; a whole number is used
-   as given. `shard` runs the action once per shard, `fail-fast: false`, after an optional `setup`
+   as given; `max_shards` must be a whole number of 1 or more. Both checks fail the plan with a
+   ``Couldn't read `<input>`…`` message and exit code 2. A `group` input, defaulting to the `input`
+   and `config` values, becomes `shard_group`, so two calls with different inputs stay apart. `shard` runs the action once per shard, `fail-fast: false`, after an optional `setup`
    command. `merge` runs with `if: always()` and `merge_shards: true` and exposes `results`,
    `comparison`, and `issue_url`. It references the action as `doc-detective/github-action@v2`,
    because inside a reusable workflow `uses: ./` resolves against the caller's checkout.

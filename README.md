@@ -91,6 +91,7 @@ Its inputs:
 | `version` | `5` | Passed to the action's [`version`](#version-default-5). |
 | `shards` | `auto` | How many shards: a whole number, or `auto` for one shard per 10 specs, up to `max_shards`. |
 | `max_shards` | `8` | The most shards `auto` picks. |
+| `group` | | Names this suite, so two calls in one workflow run keep their shards and comparison results apart. Defaults to the `input` and `config` values, so calls with different inputs are already apart. |
 | `setup` | | A shell command each shard runs before its tests, such as `npm ci`. |
 | `runs_on` | `ubuntu-latest` | The runner for every job. |
 | `create_issue_on_fail` | `false` | Passed to the action's [`create_issue_on_fail`](#create_issue_on_fail-default-false). |
@@ -99,7 +100,7 @@ Its inputs:
 
 It outputs `results`, `comparison`, and `issue_url`, as the action does. Give the calling job `issues: write` when `create_issue_on_fail` is `true`. Secrets passed with `secrets: inherit` aren't exposed to the tests as environment variables. For specs that need secrets, use the building blocks below and set `env:` on the job.
 
-To shard inside your own workflow, for example alongside an OS matrix, use the action's building blocks. Each shard job sets [`shard`](#shard) and uploads its results as an artifact. A merge job sets [`merge_shards`](#merge_shards-default-false), downloads them, and reports once: outputs, pull request comment, issue, and results for the next comparison. A merge job pairs with the shard jobs whose matrix, without `shard`, matches its own, so here each OS gets its own merge:
+To shard inside your own workflow, for example alongside an OS matrix, use the action's building blocks. Each shard job sets [`shard`](#shard) and uploads its results as an artifact. A merge job sets [`merge_shards`](#merge_shards-default-false), downloads them, and reports once: outputs, pull request comment, issue, and results for the next comparison. A merge job pairs with the shard jobs whose matrix, without `shard`, and [`shard_group`](#shard_group) match its own, so here each OS gets its own merge. To shard two suites in one workflow, give each suite's jobs their own `shard_group`:
 
 ```yaml
 jobs:
@@ -498,7 +499,7 @@ Which failures fail the run.
 
 ### `shard`
 
-Runs one slice of the specs, as `<index>/<total>`, like `1/4`, and uploads the results as the artifact `doc-detective-shard-<index>-of-<total>`, followed by the job's matrix values other than `shard`. A shard job doesn't comment on the pull request, open an issue or pull request, or save results for the next comparison: the [`merge_shards`](#merge_shards-default-false) job does. Can't be set with `merge_shards`. Needs Doc Detective 5.14.0 or later. See [Split a run across machines](#split-a-run-across-machines).
+Runs one slice of the specs, as `<index>/<total>`, like `1/4`, and uploads the results as the artifact `doc-detective-shard-<index>-of-<total>`, followed by a label made from the job's matrix values other than `shard` and from [`shard_group`](#shard_group). A shard job doesn't comment on the pull request, open an issue or pull request, or save results for the next comparison: the [`merge_shards`](#merge_shards-default-false) job does. Can't be set with `merge_shards`. Needs Doc Detective 5.14.0 or later. See [Split a run across machines](#split-a-run-across-machines).
 
 ```yaml
 - uses: doc-detective/github-action@v2
@@ -508,12 +509,23 @@ Runs one slice of the specs, as `<index>/<total>`, like `1/4`, and uploads the r
 
 ### `merge_shards` (default: `false`)
 
-Merges the results the [`shard`](#shard) jobs of this workflow run uploaded, instead of running tests, then reports them like a run: outputs, pull request comment, issue on failure, and results for the next comparison. Pairs with the shard jobs whose matrix, without `shard`, matches this job's. With no shard results, the step fails. Can't be set with `shard`. Needs Doc Detective 5.14.0 or later. See [Split a run across machines](#split-a-run-across-machines).
+Merges the results the [`shard`](#shard) jobs of this workflow run uploaded, instead of running tests, then reports them like a run: outputs, pull request comment, issue on failure, and results for the next comparison. Pairs with the shard jobs whose matrix, without `shard`, and [`shard_group`](#shard_group) match this job's. With no shard results, the step fails. Can't be set with `shard`. Needs Doc Detective 5.14.0 or later. See [Split a run across machines](#split-a-run-across-machines).
 
 ```yaml
 - uses: doc-detective/github-action@v2
   with:
     merge_shards: true
+```
+
+### `shard_group`
+
+Names a sharded suite, so two suites sharded in one workflow run keep their results, and their results for the next comparison, apart. Set the same value on a suite's [`shard`](#shard) and [`merge_shards`](#merge_shards-default-false) jobs. Needs Doc Detective 5.14.0 or later.
+
+```yaml
+- uses: doc-detective/github-action@v2
+  with:
+    shard: ${{ matrix.shard }}/3
+    shard_group: api-docs
 ```
 
 ### `create_issue_on_fail` (default: `false`)
