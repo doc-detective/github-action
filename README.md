@@ -210,12 +210,18 @@ The path to the configuration file. Relative to `working_directory`.
 
 ### `input`
 
-Path to the input file or directory. Overrides the `input` field in the config file. Relative to `working_directory`.
+Path to the input file or directory, or a glob pattern such as `docs/**/*.md`. Overrides the `input` field in the config file. Relative to `working_directory`. To leave files out, set [`ignore`](https://docs.doc-detective.com/reference/schemas/config) in the config file.
 
 ```yaml
 - uses: doc-detective/github-action@v2
   with:
     input: path/to/your/tests
+```
+
+```yaml
+- uses: doc-detective/github-action@v2
+  with:
+    input: docs/**/*.md
 ```
 
 ### `cache` (default: `true`)

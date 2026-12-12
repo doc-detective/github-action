@@ -98,9 +98,17 @@ export function platformRe(name: string): RegExp {
  * `working_directory`, only what the inputs name, or the workspace when they
  * name nothing.
  */
+// The folder a glob input searches from: the segments before the first one
+// with a glob character. `\` separates folders, as in the CLI.
+function literalBase(input: string): string {
+  const segments = input.split(/[\\/]/);
+  const first = segments.findIndex((segment) => /[*?[{]/.test(segment));
+  return first === -1 ? input : segments.slice(0, first).join("/") || ".";
+}
+
 export function scanRoots({ input, config, cwd }: { input: string; config: string; cwd: string }): string[] {
   const base = path.resolve(cwd || ".");
-  const named = [input, config].filter(Boolean).map((p) => path.resolve(base, p));
+  const named = [input && literalBase(input), config].filter(Boolean).map((p) => path.resolve(base, p));
   return cwd || !named.length ? [...named, base] : named;
 }
 
