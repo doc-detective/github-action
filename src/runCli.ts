@@ -15,6 +15,25 @@ type Exec = (
 ) => Promise<number>;
 
 /**
+ * The `changed` and `related` inputs as CLI flags. "true" passes the flag bare,
+ * so the CLI finds the pull request's changes; "" and "false" leave it off. A
+ * `related` list stays one comma-separated argument, which the CLI splits.
+ */
+export function selectionArgs(changed: string, related: string): string[] {
+  const args: string[] = [];
+  const ref = changed.trim();
+  if (ref.toLowerCase() === "true") args.push("--changed");
+  else if (ref && ref.toLowerCase() !== "false") args.push("--changed", ref);
+  const files = related.trim();
+  if (files.toLowerCase() === "true") args.push("--related");
+  else if (files.toLowerCase() !== "false") {
+    const list = files.split(",").map((s) => s.trim()).filter(Boolean);
+    if (list.length > 0) args.push("--related", list.join(","));
+  }
+  return args;
+}
+
+/**
  * The `npx` arguments, as an array so paths with spaces stay one argument. An
  * empty `version` means whatever doc-detective already resolves from the working
  * directory, such as a local build exposed with `npm link`. Pinning any
@@ -26,18 +45,21 @@ export function buildCliArgs({
   input,
   outputPath,
   shard,
+  selection = [],
 }: {
   version: string;
   config: string;
   input: string;
   outputPath: string;
   shard?: string;
+  selection?: string[];
 }): string[] {
   return [
     cliPackage(version),
     ...(config ? ["--config", config] : []),
     ...(input ? ["--input", input] : []),
     ...(shard ? ["--shard", shard] : []),
+    ...selection,
     "--output",
     outputPath,
     // No `--output-dir`: the config's `outputDir` places the run folder and

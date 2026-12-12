@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { buildCliArgs, buildMergeArgs, runCli } from "./runCli.ts";
+import { buildCliArgs, buildMergeArgs, runCli, selectionArgs } from "./runCli.ts";
 
 function tmpPath(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dd-gha-cli-"));
@@ -110,6 +110,26 @@ test("buildCliArgs leaves out unset options, and the version for a local CLI", (
   assert.deepEqual(
     buildCliArgs({ version: "", config: "", input: "", outputPath: "/tmp/out.json" }),
     ["doc-detective", "--output", "/tmp/out.json"]
+  );
+});
+
+test("selectionArgs maps the changed and related inputs to their flags", () => {
+  assert.deepEqual(selectionArgs("", ""), []);
+  assert.deepEqual(selectionArgs("false", "false"), []);
+  assert.deepEqual(selectionArgs("true", ""), ["--changed"]);
+  assert.deepEqual(selectionArgs(" TRUE ", ""), ["--changed"]);
+  assert.deepEqual(selectionArgs("origin/release", ""), ["--changed", "origin/release"]);
+  assert.deepEqual(selectionArgs("", "true"), ["--related"]);
+  // One argument, so the CLI splits the list itself.
+  assert.deepEqual(selectionArgs("", "src/a.ts, docs/my page.md"), ["--related", "src/a.ts,docs/my page.md"]);
+  assert.deepEqual(selectionArgs("", " , "), []);
+  assert.deepEqual(selectionArgs("true", "src/a.ts"), ["--changed", "--related", "src/a.ts"]);
+});
+
+test("buildCliArgs passes the selection flags before --output", () => {
+  assert.deepEqual(
+    buildCliArgs({ version: "5", config: "", input: "", outputPath: "o.json", selection: ["--changed"] }),
+    ["doc-detective@5", "--changed", "--output", "o.json"]
   );
 });
 

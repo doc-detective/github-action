@@ -61,6 +61,30 @@ Without `pull-requests: write`, the action logs that it didn't comment, and the 
 
 Workflows that already give the job `pull-requests: write` on `pull_request` events, for example for [`create_pr_on_change`](#create_pr_on_change-default-false), get the comment too.
 
+## Run only the tests a pull request affects
+
+A pull request that edits one page doesn't need to re-run every spec. Set [`changed`](#changed) to `true`, and Doc Detective runs only the specs the pull request's changes reach. Needs Doc Detective 5.15.0 or later.
+
+```yaml
+name: doc-detective
+on: [pull_request]
+
+jobs:
+  doc-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # So the pull request's base branch is in the clone.
+      - uses: doc-detective/github-action@v2
+        with:
+          changed: true
+```
+
+A spec runs when a file it reads changed, such as its spec file, the page that holds its inline tests, or a `before` or `loadVariables` file. It also runs when its page cites source lines that changed, through a [manni](https://hawkeyexl.github.io/manni/) citation. A changed config file or `beforeAll` spec runs every spec. So does a clone without the base branch, with a warning that names the fix. When the change reaches no spec, nothing runs and the step passes. See [Run only the tests a pull request affects](https://docs.doc-detective.com/docs/ci/github-action#run-only-the-tests-a-pull-request-affects) for every rule.
+
+Keep a full run on your default branch: a procedure that depends on code its page doesn't cite won't run when that code changes.
+
 ## Split a run across machines
 
 A large doc set runs faster split into shards, each on its own runner, with the results merged into one report. Needs Doc Detective 5.14.0 or later.
@@ -216,6 +240,29 @@ Path to the input file or directory. Overrides the `input` field in the config f
 - uses: doc-detective/github-action@v2
   with:
     input: path/to/your/tests
+```
+
+### `changed`
+
+Run only the specs affected by files changed since a git base. `"true"` compares against the pull request's target branch, or else the remote's default branch. Any other value names the base, like `origin/release`. A spec is affected when a file it reads changed, or when its page cites source lines that changed. See [Run only the tests a pull request affects](#run-only-the-tests-a-pull-request-affects). Overrides `changed` in the config file. Needs Doc Detective 5.15.0 or later.
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- uses: doc-detective/github-action@v2
+  with:
+    changed: true
+```
+
+### `related`
+
+Run only the specs affected by these files, as a comma-separated list relative to `working_directory`, as if they had changed. `"true"` finds the changed files as `changed: true` does. Combines with `changed`. Overrides `related` in the config file. Needs Doc Detective 5.15.0 or later.
+
+```yaml
+- uses: doc-detective/github-action@v2
+  with:
+    related: src/routes/users.ts,docs/install.md
 ```
 
 ### `cache` (default: `true`)
