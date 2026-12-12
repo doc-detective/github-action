@@ -93753,7 +93753,7 @@ function selectionArgs(changed, related) {
   else if (ref && ref.toLowerCase() !== "false") args.push("--changed", ref);
   const files = related.trim();
   if (files.toLowerCase() === "true") args.push("--related");
-  else if (files.toLowerCase() !== "false") {
+  else if (files && files.toLowerCase() !== "false") {
     const list = files.split(",").map((s) => s.trim()).filter(Boolean);
     if (list.length > 0) args.push("--related", list.join(","));
   }
@@ -94693,6 +94693,14 @@ async function restorePreviousResults({
     return void 0;
   }
 }
+function ranSubset(output) {
+  try {
+    const affected = JSON.parse(import_fs10.default.readFileSync(output, "utf8"))?.affected;
+    return affected != null && affected.all == null;
+  } catch {
+    return false;
+  }
+}
 async function saveResults({
   cache,
   output,
@@ -94702,6 +94710,7 @@ async function saveResults({
   warning: warning2
 }) {
   if (event === "pull_request" || event === "pull_request_target" || !import_fs10.default.existsSync(output)) return false;
+  if (ranSubset(output)) return false;
   try {
     import_fs10.default.mkdirSync(import_path6.default.dirname(file), { recursive: true });
     import_fs10.default.copyFileSync(output, file);

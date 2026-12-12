@@ -26,7 +26,7 @@ export function selectionArgs(changed: string, related: string): string[] {
   else if (ref && ref.toLowerCase() !== "false") args.push("--changed", ref);
   const files = related.trim();
   if (files.toLowerCase() === "true") args.push("--related");
-  else if (files.toLowerCase() !== "false") {
+  else if (files && files.toLowerCase() !== "false") {
     const list = files.split(",").map((s) => s.trim()).filter(Boolean);
     if (list.length > 0) args.push("--related", list.join(","));
   }

@@ -123,6 +123,8 @@ test("selectionArgs maps the changed and related inputs to their flags", () => {
   // One argument, so the CLI splits the list itself.
   assert.deepEqual(selectionArgs("", "src/a.ts, docs/my page.md"), ["--related", "src/a.ts,docs/my page.md"]);
   assert.deepEqual(selectionArgs("", " , "), []);
+  assert.deepEqual(selectionArgs("false", "true"), ["--related"]);
+  assert.deepEqual(selectionArgs("false", "src/a.ts"), ["--related", "src/a.ts"]);
   assert.deepEqual(selectionArgs("true", "src/a.ts"), ["--changed", "--related", "src/a.ts"]);
 });
 
