@@ -103,6 +103,15 @@ test("scanRoots resolves input and config against working_directory, and adds it
   assert.deepEqual(scanRoots({ input: "", config: "", cwd: "" }), [here]);
 });
 
+test("scanRoots scans a glob input's literal base folder", () => {
+  const here = path.resolve(".");
+  assert.deepEqual(scanRoots({ input: "docs/**/*.md", config: "", cwd: "" }), [path.join(here, "docs")]);
+  assert.deepEqual(scanRoots({ input: "docs/guide*/a.md", config: "", cwd: "." }), [path.join(here, "docs"), here]);
+  assert.deepEqual(scanRoots({ input: "*.spec.json", config: "", cwd: "" }), [here]);
+  // `\` separates folders too, as it does in the CLI.
+  assert.deepEqual(scanRoots({ input: "docs\\sub\\*.md", config: "", cwd: "" }), [path.join(here, "docs", "sub")]);
+});
+
 test("platformRe builds one matcher per platform name", () => {
   assert.ok(platformRe("ios").test("platforms: ios"));
   assert.ok(!platformRe("ios").test("platforms: android"));
