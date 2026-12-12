@@ -25,11 +25,11 @@ inputs:
     description: Path to the input file or directory. Overrides the "input" field in the config file. Relative to `working_directory`.
     required: false
   changed:
-    description: 'Run only the specs affected by files changed since a git base. "true" compares against the pull request''s target branch, or else the remote''s default branch. Any other value names the base, like `origin/release`. A spec is affected when a file it reads changed, or when its page cites source lines that changed. Check out with `fetch-depth: 0` so the base is in the clone; without it, every spec runs, with a warning. Overrides `changed` in the config file. Needs Doc Detective 5.15.0 or later.'
+    description: 'Run only the specs affected by files changed since a git base. "true" compares against the pull request''s target branch, or else the remote''s default branch. Any other value names the base, like `origin/release`. A spec is affected when a file it reads changed, or when its page cites source lines that changed. Check out with `fetch-depth: 0` so the base is in the clone; without it, every spec runs, with a warning. A value here overrides `changed` in the config file. Empty or "false" passes nothing, so a `changed` setting in the config file still applies. Needs Doc Detective 5.15.0 or later.'
     required: false
     default: ""
   related:
-    description: 'Run only the specs affected by these files, as a comma-separated list relative to `working_directory`, as if they had changed. "true" finds the changed files as `changed: "true"` does. Combines with `changed`. Overrides `related` in the config file. Needs Doc Detective 5.15.0 or later.'
+    description: 'Run only the specs affected by these files, as a comma-separated list relative to `working_directory`, as if they had changed. "true" finds the changed files as `changed: "true"` does. Combines with `changed`. A value here overrides `related` in the config file. Empty or "false" passes nothing, so a `related` setting in the config file still applies. Needs Doc Detective 5.15.0 or later.'
     required: false
     default: ""
   create_pr_on_change:

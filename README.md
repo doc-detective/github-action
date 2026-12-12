@@ -244,7 +244,7 @@ Path to the input file or directory. Overrides the `input` field in the config f
 
 ### `changed`
 
-Run only the specs affected by files changed since a git base. `"true"` compares against the pull request's target branch, or else the remote's default branch. Any other value names the base, like `origin/release`. A spec is affected when a file it reads changed, or when its page cites source lines that changed. See [Run only the tests a pull request affects](#run-only-the-tests-a-pull-request-affects). Overrides `changed` in the config file. Needs Doc Detective 5.15.0 or later.
+Run only the specs affected by files changed since a git base. `"true"` compares against the pull request's target branch, or else the remote's default branch. Any other value names the base, like `origin/release`. A spec is affected when a file it reads changed, or when its page cites source lines that changed. See [Run only the tests a pull request affects](#run-only-the-tests-a-pull-request-affects). A value here overrides `changed` in the config file. Empty or `"false"` passes nothing, so a `changed` setting in the config file still applies. Needs Doc Detective 5.15.0 or later.
 
 ```yaml
 - uses: actions/checkout@v4
@@ -257,7 +257,7 @@ Run only the specs affected by files changed since a git base. `"true"` compares
 
 ### `related`
 
-Run only the specs affected by these files, as a comma-separated list relative to `working_directory`, as if they had changed. `"true"` finds the changed files as `changed: true` does. Combines with `changed`. Overrides `related` in the config file. Needs Doc Detective 5.15.0 or later.
+Run only the specs affected by these files, as a comma-separated list relative to `working_directory`, as if they had changed. `"true"` finds the changed files as `changed: true` does. Combines with `changed`. A value here overrides `related` in the config file. Empty or `"false"` passes nothing, so a `related` setting in the config file still applies. Needs Doc Detective 5.15.0 or later.
 
 ```yaml
 - uses: doc-detective/github-action@v2
