@@ -94326,9 +94326,14 @@ function platformRe(name) {
     "i"
   );
 }
+function literalBase(input) {
+  const segments = input.split(/[\\/]/);
+  const first = segments.findIndex((segment) => /[*?[{]/.test(segment));
+  return first === -1 ? input : segments.slice(0, first).join("/") || ".";
+}
 function scanRoots({ input, config, cwd }) {
   const base = import_path4.default.resolve(cwd || ".");
-  const named = [input, config].filter(Boolean).map((p) => import_path4.default.resolve(base, p));
+  const named = [input && literalBase(input), config].filter(Boolean).map((p) => import_path4.default.resolve(base, p));
   return cwd || !named.length ? [...named, base] : named;
 }
 var IOS_PLATFORM_RE = platformRe("ios");

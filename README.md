@@ -221,7 +221,7 @@ Path to the input file or directory, or a glob pattern such as `docs/**/*.md`. O
 ```yaml
 - uses: doc-detective/github-action@v2
   with:
-    input: docs/**/*.md
+    input: "docs/**/*.md"
 ```
 
 ### `cache` (default: `true`)
