@@ -22,7 +22,7 @@ inputs:
     description: Path to the configuration file. Relative to `working_directory`.
     required: false
   input:
-    description: Path to the input file or directory. Overrides the "input" field in the config file. Relative to `working_directory`.
+    description: Path to the input file or directory, or a glob pattern such as `docs/**/*.md`. Overrides the "input" field in the config file. Relative to `working_directory`. To leave files out, set `ignore` in the config file.
     required: false
   changed:
     description: 'Run only the specs affected by files changed since a git base. "true" compares against the pull request''s target branch, or else the remote''s default branch. Any other value names the base, like `origin/release`. A spec is affected when a file it reads changed, or when its page cites source lines that changed. Check out with `fetch-depth: 0` so the base is in the clone; without it, every spec runs, with a warning. A value here overrides `changed` in the config file. Empty or "false" passes nothing, so a `changed` setting in the config file still applies. Needs Doc Detective 5.15.0 or later.'
