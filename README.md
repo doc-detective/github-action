@@ -81,7 +81,7 @@ jobs:
           changed: true
 ```
 
-A spec runs when a file it reads changed, such as its spec file, the page that holds its inline tests, or a `before` or `loadVariables` file. It also runs when its page cites source lines that changed, through a [manni](https://hawkeyexl.github.io/manni/) citation. A changed config file or `beforeAll` spec runs every spec. So does a clone without the base branch, with a warning that names the fix. When the change reaches no spec, nothing runs and the step passes. A run that selects only some specs isn't saved for the next comparison, so it doesn't replace the full run's results. See [Run only the tests a pull request affects](https://docs.doc-detective.com/docs/ci/github-action#run-only-the-tests-a-pull-request-affects) for every rule.
+A spec runs when a file it reads changed, such as its spec file, the page that holds its inline tests, or a `before` or `loadVariables` file. It also runs when its page cites source lines that changed, through a [manni](https://hawkeyexl.github.io/manni/) citation. A spec whose page cites nothing runs every time, so `changed` gets faster as your pages gain citations. A changed config file or `beforeAll` spec runs every spec. So does a clone without the base branch, with a warning that names the fix. When the change reaches no spec, nothing runs and the step passes. A run that selects only some specs isn't saved for the next comparison, so it doesn't replace the full run's results. See [Run only the tests a pull request affects](https://docs.doc-detective.com/docs/ci/github-action#run-only-the-tests-a-pull-request-affects) for every rule.
 
 Keep a full run on your default branch: a procedure that depends on code its page doesn't cite won't run when that code changes.
 
