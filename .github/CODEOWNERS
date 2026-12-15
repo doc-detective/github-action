@@ -1,0 +1,20 @@
+# The High risk tier. See adrs/01003. The `main` ruleset requires
+# code-owner review, so a PR touching a path below needs a maintainer's approval
+# on top of the Claude bot's.
+# Every other path is Low or Medium: the Claude bot's approval is enough, if
+# all-checks passes. Don't add a catch-all `*` line, which would make every PR
+# High.
+
+# CI and release. sharded.yml is also a public reusable workflow.
+/.github/workflows/               @hawkeyexl @jstjoe
+/.github/CODEOWNERS               @hawkeyexl @jstjoe
+/.releaserc.json                  @hawkeyexl @jstjoe
+/scripts/verify-major-release.mjs @hawkeyexl @jstjoe
+
+# The merge gate itself: who the bot may approve, and whether CI passed. Both
+# run from the PR's own branch.
+/scripts/review-context.mjs       @hawkeyexl @jstjoe
+/scripts/all-checks.mjs           @hawkeyexl @jstjoe
+
+# Public contract: the inputs and outputs users' workflows depend on.
+/action.yml                       @hawkeyexl @jstjoe

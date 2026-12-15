@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # all-checks is required, and in the merge queue it waits for this.
+  merge_group:
   # release.yml runs it before every release (ADR 01002).
   workflow_call:
 

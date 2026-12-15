@@ -9,6 +9,9 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
   workflow_dispatch:
+  # all-checks is required, and in the merge queue it waits for this. The queue
+  # runs Ubuntu only, like a pull request; the release runs every OS.
+  merge_group:
   workflow_call:
 
 # A label event for any label but ci:windows, ci:macos, or ci:all-os can't
@@ -26,7 +29,7 @@ jobs:
       # On a pull request every leg runs to the end; before a release one red leg is enough.
       fail-fast: ${{ github.event_name != 'pull_request' }}
       matrix:
-        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:all-os')) && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["ubuntu-latest"{0}{1}]', contains(github.event.pull_request.labels.*.name, 'ci:windows') && ',"windows-latest"' || '', contains(github.event.pull_request.labels.*.name, 'ci:macos') && ',"macos-latest"' || '')) }}
+        os: ${{ fromJSON((github.event_name != 'pull_request' && github.event_name != 'merge_group' || contains(github.event.pull_request.labels.*.name, 'ci:all-os')) && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["ubuntu-latest"{0}{1}]', contains(github.event.pull_request.labels.*.name, 'ci:windows') && ',"windows-latest"' || '', contains(github.event.pull_request.labels.*.name, 'ci:macos') && ',"macos-latest"' || '')) }}
 
     name: Pass tests
     # Called from release.yml, a job without its own permissions inherits the release token.
@@ -47,7 +50,7 @@ jobs:
     strategy:
       fail-fast: ${{ github.event_name != 'pull_request' }}
       matrix:
-        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:all-os')) && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["ubuntu-latest"{0}{1}]', contains(github.event.pull_request.labels.*.name, 'ci:windows') && ',"windows-latest"' || '', contains(github.event.pull_request.labels.*.name, 'ci:macos') && ',"macos-latest"' || '')) }}
+        os: ${{ fromJSON((github.event_name != 'pull_request' && github.event_name != 'merge_group' || contains(github.event.pull_request.labels.*.name, 'ci:all-os')) && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["ubuntu-latest"{0}{1}]', contains(github.event.pull_request.labels.*.name, 'ci:windows') && ',"windows-latest"' || '', contains(github.event.pull_request.labels.*.name, 'ci:macos') && ',"macos-latest"' || '')) }}
     name: Fail tests
     permissions:
       contents: read
