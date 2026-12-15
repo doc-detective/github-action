@@ -30,7 +30,7 @@ security pass), [ADR 01292](https://github.com/doc-detective/doc-detective/blob/
 
 Chosen: **option A**.
 
-* `REVIEW.md` holds the review rules. The Claude review follows it, and a second workflow reviews
+* `REVIEW.md` holds the review rules. The Claude review follows it, after a separate job reviews
   security.
 * `.github/CODEOWNERS` lists the High paths: workflows, release config, the major-release guard, the
   gate scripts, and `action.yml`. They need a maintainer as well as the Claude bot. Every other path
