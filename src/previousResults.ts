@@ -124,6 +124,15 @@ export async function restorePreviousResults({
  * events: their cache entries are scoped to the pull request's ref, so later
  * runs on other refs can't read them. Returns whether it saved. Any error warns.
  */
+function ranSubset(output: string): boolean {
+  try {
+    const affected = JSON.parse(fs.readFileSync(output, "utf8"))?.affected;
+    return affected != null && affected.all == null;
+  } catch {
+    return false;
+  }
+}
+
 export async function saveResults({
   cache,
   output,
@@ -140,6 +149,9 @@ export async function saveResults({
   warning: (message: string) => void;
 }): Promise<boolean> {
   if (event === "pull_request" || event === "pull_request_target" || !fs.existsSync(output)) return false;
+  // A run that `changed` or `related` cut to a subset isn't a baseline: a
+  // spec it skipped would read as new in the next comparison.
+  if (ranSubset(output)) return false;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.copyFileSync(output, file);

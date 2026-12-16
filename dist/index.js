@@ -93746,18 +93746,33 @@ ${cliOutput}`
 }
 
 // src/runCli.ts
+function selectionArgs(changed, related) {
+  const args = [];
+  const ref = changed.trim();
+  if (ref.toLowerCase() === "true") args.push("--changed");
+  else if (ref && ref.toLowerCase() !== "false") args.push("--changed", ref);
+  const files = related.trim();
+  if (files.toLowerCase() === "true") args.push("--related");
+  else if (files && files.toLowerCase() !== "false") {
+    const list = files.split(",").map((s) => s.trim()).filter(Boolean);
+    if (list.length > 0) args.push("--related", list.join(","));
+  }
+  return args;
+}
 function buildCliArgs({
   version: version4,
   config,
   input,
   outputPath,
-  shard
+  shard,
+  selection = []
 }) {
   return [
     cliPackage(version4),
     ...config ? ["--config", config] : [],
     ...input ? ["--input", input] : [],
     ...shard ? ["--shard", shard] : [],
+    ...selection,
     "--output",
     outputPath
     // No `--output-dir`: the config's `outputDir` places the run folder and
@@ -94678,6 +94693,14 @@ async function restorePreviousResults({
     return void 0;
   }
 }
+function ranSubset(output) {
+  try {
+    const affected = JSON.parse(import_fs10.default.readFileSync(output, "utf8"))?.affected;
+    return affected != null && affected.all == null;
+  } catch {
+    return false;
+  }
+}
 async function saveResults({
   cache,
   output,
@@ -94687,6 +94710,7 @@ async function saveResults({
   warning: warning2
 }) {
   if (event === "pull_request" || event === "pull_request_target" || !import_fs10.default.existsSync(output)) return false;
+  if (ranSubset(output)) return false;
   try {
     import_fs10.default.mkdirSync(import_path6.default.dirname(file), { recursive: true });
     import_fs10.default.copyFileSync(output, file);
@@ -139060,7 +139084,14 @@ async function main() {
       info(`Downloaded the results of ${count} shard(s).`);
     }
     const args = merge2 ? buildMergeArgs({ version: runtime.version, config, folder: shardsDir, outputPath, failOn }) : [
-      ...buildCliArgs({ version: runtime.version, config, input, outputPath, shard: shard && `${shard.index}/${shard.total}` }),
+      ...buildCliArgs({
+        version: runtime.version,
+        config,
+        input,
+        outputPath,
+        shard: shard && `${shard.index}/${shard.total}`,
+        selection: selectionArgs(getInput("changed"), getInput("related"))
+      }),
       ...compare ? comparisonArgs({ compareTo, failOn, restored }) : []
     ];
     const git = makeGit(getExecOutput, cwd);

@@ -149,3 +149,21 @@ test("saveResults warns on a cache error", async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("saveResults skips a run that selected a subset of specs, but not one that ran them all", async () => {
+  const dir = tmp();
+  try {
+    const output = path.join(dir, "out.json");
+    const file = previousResultsPath(dir);
+    const saved: unknown[] = [];
+    const cache = { restoreCache: async () => undefined, saveCache: async (...args: unknown[]) => (saved.push(args), 1) };
+    const warning = () => {};
+    fs.writeFileSync(output, JSON.stringify({ summary: {}, affected: { all: null, specs: 1 } }));
+    assert.equal(await saveResults({ cache, output, file, key: "k", event: "push", warning }), false);
+    fs.writeFileSync(output, JSON.stringify({ summary: {}, affected: { all: "config", specs: 3 } }));
+    assert.equal(await saveResults({ cache, output, file, key: "k", event: "push", warning }), true);
+    assert.equal(saved.length, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

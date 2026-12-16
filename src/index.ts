@@ -4,7 +4,7 @@ import * as github from "@actions/github";
 import os from "os";
 import path from "path";
 import fs from "fs";
-import { buildCliArgs, buildMergeArgs, runCli } from "./runCli.ts";
+import { buildCliArgs, buildMergeArgs, runCli, selectionArgs } from "./runCli.ts";
 import { downloadShardResults, parseShardInputs, shardCacheJob, shardLabel, uploadShardResults } from "./shards.ts";
 import { excludeRunArtifacts, makeGit, type Git } from "./git.ts";
 import { canInstallCli5, nodeVersionWarning } from "./nodeVersion.ts";
@@ -166,7 +166,14 @@ async function main(): Promise<void> {
     const args = merge
       ? buildMergeArgs({ version: runtime.version, config, folder: shardsDir, outputPath, failOn })
       : [
-          ...buildCliArgs({ version: runtime.version, config, input, outputPath, shard: shard && `${shard.index}/${shard.total}` }),
+          ...buildCliArgs({
+            version: runtime.version,
+            config,
+            input,
+            outputPath,
+            shard: shard && `${shard.index}/${shard.total}`,
+            selection: selectionArgs(core.getInput("changed"), core.getInput("related")),
+          }),
           ...(compare ? comparisonArgs({ compareTo, failOn, restored }) : []),
         ];
 
