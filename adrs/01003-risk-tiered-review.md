@@ -64,6 +64,11 @@ the subagents that ran, as the monorepo's ADR 01294 describes.
   exists until then, and stays if GitHub refuses the dismissal.
 * A rejected review doesn't cover its commit, so a re-run reviews the same diff again.
 
+### Amendment: Opus for every review (2026-12-16)
+
+Every review now uses Opus 5.5, not only those of sensitive paths. On the monorepo's eval it found 4 of 8
+bugs, and Sonnet 5.5 found 2. The sensitive paths still get the deeper review.
+
 ## Pros and Cons of the Options
 
 ### A. Review, tiers, gate, and metrics
