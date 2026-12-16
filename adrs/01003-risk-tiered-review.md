@@ -55,6 +55,15 @@ Chosen: **option A**.
 `scripts/review-gate.test.mjs` covers the approval rule, what `all-checks` counts as passing, the High
 paths, and the merge queue triggers.
 
+### Amendment: the reviewer has to run its subagents (2026-12-16)
+
+A model can skip the finders and verifiers and still post a clean review. The review job now counts
+the subagents that ran, as the monorepo's ADR 01294 describes.
+
+* A review that falls short fails its job, and the workflow dismisses the bot's approval. The approval
+  exists until then, and stays if GitHub refuses the dismissal.
+* A rejected review doesn't cover its commit, so a re-run reviews the same diff again.
+
 ## Pros and Cons of the Options
 
 ### A. Review, tiers, gate, and metrics
