@@ -4,7 +4,7 @@ import * as github from "@actions/github";
 import os from "os";
 import path from "path";
 import fs from "fs";
-import { buildCliArgs, buildMergeArgs, runCli, selectionArgs } from "./runCli.ts";
+import { buildCliArgs, buildMergeArgs, resultsFile, runCli, selectionArgs } from "./runCli.ts";
 import { reportPaths } from "./loadResults.ts";
 import { downloadShardResults, parseShardInputs, shardCacheJob, shardLabel, uploadShardResults } from "./shards.ts";
 import { excludeRunArtifacts, makeGit, type Git } from "./git.ts";
@@ -128,7 +128,7 @@ async function main(): Promise<void> {
       : undefined;
 
     const runnerTemp = process.env.RUNNER_TEMP || os.tmpdir();
-    const outputPath = path.resolve(runnerTemp, "doc-detective-output.json");
+    const outputPath = resultsFile(runnerTemp);
 
     // Compare with the previous results, unless `version` is too old to.
     const compareWarnings = compareSupportWarnings(runtime.version, failOn);

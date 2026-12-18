@@ -49,7 +49,7 @@ test("throws when no output path is provided", () => {
 
 test("reportPaths reads results_path and summary_path from the CLI's `files`", () => {
   const results = { runDir: "/run", files: { output: "/tmp/out.json", runResults: "/run/testResults.json", runSummary: "/run/testResults.md" } };
-  assert.deepEqual(reportPaths(results, "/tmp/out.json"), { results: "/tmp/out.json", summary: "/run/testResults.md" });
+  assert.deepEqual(reportPaths(results, "/tmp/other.json"), { results: "/tmp/out.json", summary: "/run/testResults.md" });
 });
 
 test("reportPaths leaves summary_path empty when the CLI wrote no summary", () => {

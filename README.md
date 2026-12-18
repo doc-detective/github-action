@@ -775,13 +775,13 @@ JSON-formatted results of the command. This can be used in subsequent steps in t
 
 ### `results_path`
 
-Absolute path of the results JSON file. Doc Detective names it in the results, so it's the same file that sets [`results`](#results). Use it to upload or process the results in a later step.
+Absolute path of the results JSON file. Doc Detective names it in the results, so it's the same file that sets [`results`](#results). Each run of the action writes its own file, so a later run in the job doesn't overwrite it. Use it to upload or process the results in a later step.
 
 ```yaml
 - uses: doc-detective/github-action@v2
   id: doc-detective
 - uses: actions/upload-artifact@v4
-  if: always()
+  if: always() && steps.doc-detective.outputs.results_path != ''
   with:
     name: doc-detective-results
     path: ${{ steps.doc-detective.outputs.results_path }}
@@ -795,7 +795,10 @@ Absolute path of the Markdown summary Doc Detective wrote to the run folder, `te
 - uses: doc-detective/github-action@v2
   id: doc-detective
 - if: always() && steps.doc-detective.outputs.summary_path != ''
-  run: cat "${{ steps.doc-detective.outputs.summary_path }}" >> "$GITHUB_STEP_SUMMARY"
+  shell: bash
+  env:
+    SUMMARY_PATH: ${{ steps.doc-detective.outputs.summary_path }}
+  run: cat "$SUMMARY_PATH" >> "$GITHUB_STEP_SUMMARY"
 ```
 
 In a `shard` job, both name that shard's files. In a `merge_shards` job, they name the merged results and summary. With an older Doc Detective, which doesn't name its files in the results, `results_path` is the file the action passes to `--output`, and `summary_path` is `testResults.md` in the run folder when it's there.

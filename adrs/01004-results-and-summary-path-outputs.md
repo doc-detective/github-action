@@ -42,6 +42,9 @@ derived path.
 `results_path` is the `--output` file, as the issue asks: it's the whole report, `files` included. The run folder's
 `testResults.json` sits beside the screenshots, and `summary_path`'s folder leads to it.
 
+Each call of the action passes `--output` a file in a new folder under `RUNNER_TEMP`, so a second call in the job can't
+overwrite the file an earlier step's `results_path` names.
+
 A `shard` job sets both from its own run, so they name that shard's slice. A `merge_shards` job runs
 `doc-detective merge` with `--output`, so they name the merged results and the merged run folder's summary. The
 reusable `sharded.yml` doesn't expose them: a path on the merge job's runner means nothing to the caller's job.
