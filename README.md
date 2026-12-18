@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 
@@ -140,7 +140,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           input: docs
@@ -159,7 +159,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           input: docs
@@ -309,7 +309,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 
@@ -343,7 +343,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       # A cache hit on an exact key never saves again, so the key changes on
       # every run, and restore-keys picks the newest earlier entry.
       - uses: actions/cache@v4
@@ -396,7 +396,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_pr_on_change: true
@@ -610,7 +610,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_issue_on_fail: true
