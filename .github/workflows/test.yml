@@ -91,9 +91,14 @@ jobs:
           config: ./artifacts/.doc-detective.json
           input: ./artifacts/doc-content-inline-tests-fail.md
 
-      # The action deletes its output file before each run, so keep a copy.
+      # Read from the `results_path` output, which names the first run's own file.
       - name: Keep the first run's results
-        run: cp "$RUNNER_TEMP/doc-detective-output.json" "$RUNNER_TEMP/first-results.json"
+        shell: bash
+        env:
+          RESULTS_PATH: ${{ steps.first.outputs.results_path }}
+        run: |
+          test -f "$RESULTS_PATH"
+          cp "$RESULTS_PATH" "$RUNNER_TEMP/first-results.json"
 
       - name: Run Doc Detective again, comparing with the first run
         uses: ./

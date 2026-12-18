@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { buildCliArgs, buildMergeArgs, runCli, selectionArgs } from "./runCli.ts";
+import { buildCliArgs, buildMergeArgs, runCli, selectionArgs, resultsFile } from "./runCli.ts";
 
 function tmpPath(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dd-gha-cli-"));
@@ -198,4 +198,16 @@ test("buildMergeArgs passes the config, which sets merge's reporters and outputD
     buildMergeArgs({ version: "5", config: "my config.json", folder: "f", outputPath: "o", failOn: "any" }),
     ["doc-detective@5", "merge", "f", "--config", "my config.json", "--output", "o"]
   );
+});
+
+test("resultsFile gives each call of the action its own results file under the temp folder", () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "dd-gha-"));
+  const first = resultsFile(temp);
+  const second = resultsFile(temp);
+  assert.notEqual(first, second);
+  for (const file of [first, second]) {
+    assert.equal(path.basename(file), "doc-detective-output.json");
+    assert.ok(fs.statSync(path.dirname(file)).isDirectory());
+    assert.ok(path.dirname(path.dirname(file)) === temp);
+  }
 });

@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 import { loadResults } from "./loadResults.ts";
 
 type Exec = (
@@ -92,6 +93,14 @@ export function buildMergeArgs({
     outputPath,
     ...(failOn === "new" ? ["--fail-on", "new"] : []),
   ];
+}
+
+/**
+ * A results file of this call's own, in a new folder under `temp`, so a second
+ * call of the action in the job can't overwrite the file `results_path` names.
+ */
+export function resultsFile(temp: string): string {
+  return path.join(fs.mkdtempSync(path.join(temp, "doc-detective-output-")), "doc-detective-output.json");
 }
 
 const cliPackage = (version: string) => (version ? `doc-detective@${version}` : "doc-detective");

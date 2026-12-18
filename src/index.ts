@@ -4,7 +4,8 @@ import * as github from "@actions/github";
 import os from "os";
 import path from "path";
 import fs from "fs";
-import { buildCliArgs, buildMergeArgs, runCli, selectionArgs } from "./runCli.ts";
+import { buildCliArgs, buildMergeArgs, resultsFile, runCli, selectionArgs } from "./runCli.ts";
+import { reportPaths } from "./loadResults.ts";
 import { downloadShardResults, parseShardInputs, shardCacheJob, shardLabel, uploadShardResults } from "./shards.ts";
 import { excludeRunArtifacts, makeGit, type Git } from "./git.ts";
 import { canInstallCli5, nodeVersionWarning } from "./nodeVersion.ts";
@@ -127,7 +128,7 @@ async function main(): Promise<void> {
       : undefined;
 
     const runnerTemp = process.env.RUNNER_TEMP || os.tmpdir();
-    const outputPath = path.resolve(runnerTemp, "doc-detective-output.json");
+    const outputPath = resultsFile(runnerTemp);
 
     // Compare with the previous results, unless `version` is too old to.
     const compareWarnings = compareSupportWarnings(runtime.version, failOn);
@@ -206,6 +207,10 @@ async function main(): Promise<void> {
     });
     core.setOutput("results", results);
     core.setOutput("comparison", results?.comparison ? JSON.stringify(results.comparison) : "");
+    // From the CLI's `files`, so a shard names its slice and a merge its merged run.
+    const paths = reportPaths(results, outputPath);
+    core.setOutput("results_path", paths.results);
+    core.setOutput("summary_path", paths.summary);
     if (shard) {
       const name = await uploadShardResults({
         client: new DefaultArtifactClient(),

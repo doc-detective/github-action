@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 
 /**
  * Load Doc Detective results from the file the action passed via `--output`.
@@ -44,4 +45,18 @@ export function loadResults(outputPath: string, cliOutput = ""): any {
       `Failed to parse Doc Detective results at ${outputPath}: ${(error as Error).message}\nCLI output:\n${cliOutput}`
     );
   }
+}
+
+/**
+ * The `results_path` and `summary_path` outputs. Doc Detective names the files
+ * it wrote in the results' `files`, as absolute paths. A CLI from before `files`
+ * gets the `--output` file, and the run folder's `testResults.md` if it's there.
+ */
+export function reportPaths(results: any, outputPath: string): { results: string; summary: string } {
+  const files = results?.files;
+  if (files && typeof files === "object") {
+    return { results: files.output ?? outputPath, summary: files.runSummary ?? "" };
+  }
+  const summary = typeof results?.runDir === "string" && results.runDir ? path.join(results.runDir, "testResults.md") : "";
+  return { results: outputPath, summary: summary && fs.existsSync(summary) ? summary : "" };
 }

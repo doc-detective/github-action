@@ -149,6 +149,10 @@ inputs:
 outputs:
   results:
     description: JSON-formatted results of the command.
+  results_path:
+    description: Absolute path of the results JSON file, as Doc Detective names it. In a `shard` job, the shard's results; in a `merge_shards` job, the merged results.
+  summary_path:
+    description: Absolute path of the Markdown summary in the run folder (`testResults.md`), as Doc Detective names it. In a `shard` job, the shard's summary; in a `merge_shards` job, the merged summary. Empty when Doc Detective wrote no summary, such as when `reporters` leaves out `runFolder` and automatic screenshots and recordings are off.
   comparison:
     description: JSON-formatted comparison with the earlier run, with the run compared against and counts of `new`, `existing`, and `fixed` failures. Empty when the run wasn't compared.
   issue_url:
