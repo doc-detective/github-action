@@ -94120,11 +94120,14 @@ ${missing.join("\n")}
 // src/nodeVersion.ts
 var import_semver = __toESM(require_semver2());
 var CLI_NODE_RANGE = "^24.22.1 || >=26.12.1";
-function nodeVersionWarning(version4) {
+var EARLY_CLI_NODE_RANGE = ">=24.15.0";
+function assertSupportedNode(version4, cliVersion = "latest") {
   const shown = version4.trim();
   const parsed = import_semver.default.coerce(shown);
-  if (!parsed || import_semver.default.satisfies(parsed, CLI_NODE_RANGE)) return void 0;
-  return `Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later, but this job runs ${shown}. Add \`actions/setup-node\` with \`node-version: 24\` or \`node-version: 26\`.`;
+  const pin = import_semver.default.valid(import_semver.default.clean(cliVersion));
+  const range3 = pin && import_semver.default.lt(pin, "5.2.1") ? EARLY_CLI_NODE_RANGE : CLI_NODE_RANGE;
+  if (!parsed || import_semver.default.satisfies(parsed, range3)) return;
+  throw new Error(`Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later, but this job runs ${shown}. Add \`actions/setup-node\` with \`node-version: 24\` or \`node-version: 26\`.`);
 }
 var COMPARATOR = /^(<=|>=|<|>|=|\^|~>?)?v?(\d+|x|\*)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?(?:-[\w.-]+)?(?:\+[\w.-]+)?$/i;
 function capsBelowFive([, op = "", major, minor = "0", patch = "0"]) {
@@ -139058,10 +139061,7 @@ async function main() {
       silent: true,
       ignoreReturnCode: true
     }).catch(() => void 0);
-    if (canInstallCli5(version4)) {
-      const nodeWarning = node && nodeVersionWarning(node.stdout);
-      if (nodeWarning) warning(nodeWarning);
-    }
+    if (node && canInstallCli5(version4)) assertSupportedNode(node.stdout, version4);
     const cacheOn = getInput("cache").trim().toLowerCase() !== "false";
     const runtime = cacheOn ? await restoreRuntimeCache(version4, cwd, config, node?.stdout ?? "") : { version: version4 };
     const ios = !merge2 && shouldCacheIos({ cacheOn, version: version4, available: isFeatureAvailable(), platform: import_os6.default.platform(), roots }) ? await restoreIosCache(resolveCacheRoot({ cwd, config })) : void 0;

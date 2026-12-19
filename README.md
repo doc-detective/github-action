@@ -21,7 +21,7 @@ jobs:
       - uses: doc-detective/github-action@v2
 ```
 
-Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later. They don't support Node.js 25 or Node.js 26.0 through 26.12.0. `npx` runs Doc Detective on the job's Node.js, so set that up with `actions/setup-node`, using `node-version: 24` or `node-version: 26`. When `version` is `latest`, or a version or range that can install 5, and the job's Node.js is outside that range, the action logs a warning and runs anyway.
+Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later. They don't support Node.js 25 or Node.js 26.0 through 26.12.0. `npx` runs Doc Detective on the job's Node.js, so set that up with `actions/setup-node`, using `node-version: 24` or `node-version: 26`. When `version` is `latest`, or a version or range that can install 5, and the job's Node.js is outside that range, the action fails before it runs Doc Detective. An exact `version` from 5.0.0 through 5.2.0 takes any Node.js from 24.15.0.
 
 The action outputs the results of the command as a JSON-formatted string that you can use this in subsequent steps in the same job. See [`results`](#results).
 
