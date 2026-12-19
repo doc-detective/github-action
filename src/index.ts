@@ -8,7 +8,7 @@ import { buildCliArgs, buildMergeArgs, resultsFile, runCli, selectionArgs } from
 import { reportPaths } from "./loadResults.ts";
 import { downloadShardResults, parseShardInputs, shardCacheJob, shardLabel, uploadShardResults } from "./shards.ts";
 import { excludeRunArtifacts, makeGit, type Git } from "./git.ts";
-import { canInstallCli5, nodeVersionWarning } from "./nodeVersion.ts";
+import { assertSupportedNode, canInstallCli5 } from "./nodeVersion.ts";
 import { changedFiles, openPullRequest, prBase } from "./pullRequest.ts";
 import { decideOutcome, parseExitOnFail } from "./outcome.ts";
 import { buildIssueBody, readRunSummary } from "./issueBody.ts";
@@ -115,10 +115,7 @@ async function main(): Promise<void> {
       silent: true,
       ignoreReturnCode: true,
     }).catch(() => undefined);
-    if (canInstallCli5(version)) {
-      const nodeWarning = node && nodeVersionWarning(node.stdout);
-      if (nodeWarning) core.warning(nodeWarning);
-    }
+    if (node && canInstallCli5(version)) assertSupportedNode(node.stdout, version);
 
     const cacheOn = core.getInput("cache").trim().toLowerCase() !== "false";
     const runtime = cacheOn ? await restoreRuntimeCache(version, cwd, config, node?.stdout ?? "") : { version };
