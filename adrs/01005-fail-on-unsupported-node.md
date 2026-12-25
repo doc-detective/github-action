@@ -31,13 +31,15 @@ workflow, or fail?
 
 Chosen option: **A**, as `assertSupportedNode` in `src/nodeVersion.ts`. When `version` is `latest`, or a version or
 range that can install CLI 5, and `node --version` is outside the range, the action fails before it runs Doc Detective,
-with the same message the warning had. An exact `version` from 5.0.0 through 5.2.0 uses that release's range,
-`>=24.15.0`. Unreadable `node --version` output, an empty `version` and dist-tags still pass.
+with an error that names the range it checked and the `actions/setup-node` versions to use. An exact `version` from
+5.0.0 through 5.2.0 uses that release's range, `>=24.15.0`. Unreadable `node --version` output, an empty `version` and
+dist-tags still pass.
 
 ### Consequences
 
 - Good, because the error names the Node.js the job runs and the `actions/setup-node` step to add.
-- Good, because templates need one `actions/setup-node`, with `node-version: 24` or `26`.
+- Good, because templates need one `actions/setup-node`, with `node-version: ^24.22.1` or `^26.12.1`. A bare
+  `24` or `26` can resolve to an older release cached on the runner.
 - Bad, because a job that ran with the warning and passed now fails. A range such as `^5` on Node.js 24.15 is one.
 - Bad, because a project whose install needs an older Node.js has to set that up itself, then a supported one before the
   action.

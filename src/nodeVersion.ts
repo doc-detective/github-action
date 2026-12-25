@@ -15,9 +15,13 @@ export function assertSupportedNode(version: string, cliVersion = "latest"): voi
   const shown = version.trim();
   const parsed = semver.coerce(shown);
   const pin = semver.valid(semver.clean(cliVersion));
-  const range = pin && semver.lt(pin, "5.2.1") ? EARLY_CLI_NODE_RANGE : CLI_NODE_RANGE;
-  if (!parsed || semver.satisfies(parsed, range)) return;
-  throw new Error(`Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later, but this job runs ${shown}. Add \`actions/setup-node\` with \`node-version: 24\` or \`node-version: 26\`.`);
+  const early = pin && semver.lt(pin, "5.2.1");
+  if (!parsed || semver.satisfies(parsed, early ? EARLY_CLI_NODE_RANGE : CLI_NODE_RANGE)) return;
+  const needs = early
+    ? "Doc Detective 5.0.0 through 5.2.0 need Node.js 24.15.0 or later"
+    : "Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later";
+  // Not `24` or `26`: setup-node can resolve those to an older release cached on the runner.
+  throw new Error(`${needs}, but this job runs ${shown}. Add \`actions/setup-node\` with \`node-version: ^24.22.1\` or \`node-version: ^26.12.1\`.`);
 }
 
 const COMPARATOR =
