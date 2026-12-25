@@ -115,7 +115,13 @@ async function main(): Promise<void> {
       silent: true,
       ignoreReturnCode: true,
     }).catch(() => undefined);
-    if (node && canInstallCli5(version)) assertSupportedNode(node.stdout, version);
+    try {
+      if (node && canInstallCli5(version)) assertSupportedNode(node.stdout, version);
+    } catch (error) {
+      // So the comment doesn't keep showing an earlier run's results.
+      if (reports) await commentOnPullRequest(`Doc Detective didn't run, so there are no results for this commit. ${(error as Error).message}`);
+      throw error;
+    }
 
     const cacheOn = core.getInput("cache").trim().toLowerCase() !== "false";
     const runtime = cacheOn ? await restoreRuntimeCache(version, cwd, config, node?.stdout ?? "") : { version };

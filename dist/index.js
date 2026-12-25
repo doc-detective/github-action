@@ -139061,7 +139061,12 @@ async function main() {
       silent: true,
       ignoreReturnCode: true
     }).catch(() => void 0);
-    if (node && canInstallCli5(version4)) assertSupportedNode(node.stdout, version4);
+    try {
+      if (node && canInstallCli5(version4)) assertSupportedNode(node.stdout, version4);
+    } catch (error2) {
+      if (reports) await commentOnPullRequest(`Doc Detective didn't run, so there are no results for this commit. ${error2.message}`);
+      throw error2;
+    }
     const cacheOn = getInput("cache").trim().toLowerCase() !== "false";
     const runtime = cacheOn ? await restoreRuntimeCache(version4, cwd, config, node?.stdout ?? "") : { version: version4 };
     const ios = !merge2 && shouldCacheIos({ cacheOn, version: version4, available: isFeatureAvailable(), platform: import_os6.default.platform(), roots }) ? await restoreIosCache(resolveCacheRoot({ cwd, config })) : void 0;
