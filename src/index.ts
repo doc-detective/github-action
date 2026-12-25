@@ -58,6 +58,9 @@ const runURL = `https://github.com/${repoOwner}/${repoName}/actions/runs/${runId
 main();
 
 async function main(): Promise<void> {
+  // Shard and merge jobs report once, from the merge job. Read from the raw
+  // input, so a job with an invalid one still knows whether it reports.
+  const reports = !core.getInput("shard").trim();
   try {
     // Post warning if running on Linux
     if (os.platform() === "linux") {
@@ -79,8 +82,6 @@ async function main(): Promise<void> {
     const failOn = parseFailOn(core.getInput("fail_on"));
     const compareTo = parseCompareTo(core.getInput("compare_to"), failOn);
     const { shard, merge } = parseShardInputs(core.getInput("shard"), core.getInput("merge_shards"));
-    // Shard and merge jobs report once, from the merge job.
-    const reports = !shard;
     const label = shard || merge ? shardLabel(core.getInput("matrix"), core.getInput("shard_group").trim()) : "";
 
     // Android emulator support: on Linux, grant KVM access so the emulator can
@@ -115,13 +116,7 @@ async function main(): Promise<void> {
       silent: true,
       ignoreReturnCode: true,
     }).catch(() => undefined);
-    try {
-      if (node && canInstallCli5(version)) assertSupportedNode(node.stdout, version);
-    } catch (error) {
-      // So the comment doesn't keep showing an earlier run's results.
-      if (reports) await commentOnPullRequest(`Doc Detective didn't run, so there are no results for this commit. ${(error as Error).message}`);
-      throw error;
-    }
+    if (node && canInstallCli5(version)) assertSupportedNode(node.stdout, version);
 
     const cacheOn = core.getInput("cache").trim().toLowerCase() !== "false";
     const runtime = cacheOn ? await restoreRuntimeCache(version, cwd, config, node?.stdout ?? "") : { version };
@@ -158,13 +153,7 @@ async function main(): Promise<void> {
     // A fresh folder per merge, so no earlier download leaks into it.
     const shardsDir = merge ? fs.mkdtempSync(path.join(runnerTemp, "doc-detective-shards-")) : "";
     if (merge) {
-      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir }).catch(
-        async (error) => {
-          // As when the CLI fails: don't leave an earlier run's results showing.
-          if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
-          throw error;
-        }
-      );
+      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir });
       core.info(`Downloaded the results of ${count} shard(s).`);
     }
     const args = merge
@@ -203,10 +192,6 @@ async function main(): Promise<void> {
       args,
       outputPath,
       cwd,
-    }).catch(async (error) => {
-      // So the comment doesn't keep showing an earlier run's results.
-      if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
-      throw error;
     });
     core.setOutput("results", results);
     core.setOutput("comparison", results?.comparison ? JSON.stringify(results.comparison) : "");
@@ -295,6 +280,8 @@ async function main(): Promise<void> {
     else core.info(outcome.reason);
   } catch (error) {
     core.setFailed((error as Error).message);
+    // So the comment doesn't keep showing an earlier run's results.
+    if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
   }
 }
 

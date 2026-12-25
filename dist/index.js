@@ -139019,6 +139019,7 @@ var runId = process.env.GITHUB_RUN_ID;
 var runURL = `https://github.com/${repoOwner}/${repoName}/actions/runs/${runId}`;
 main();
 async function main() {
+  const reports = !getInput("shard").trim();
   try {
     if (import_os6.default.platform() === "linux") {
       warning(
@@ -139036,7 +139037,6 @@ async function main() {
     const failOn = parseFailOn(getInput("fail_on"));
     const compareTo = parseCompareTo(getInput("compare_to"), failOn);
     const { shard, merge: merge2 } = parseShardInputs(getInput("shard"), getInput("merge_shards"));
-    const reports = !shard;
     const label = shard || merge2 ? shardLabel(getInput("matrix"), getInput("shard_group").trim()) : "";
     const androidInput = getInput("android");
     const roots = scanRoots({ input, config, cwd });
@@ -139061,12 +139061,7 @@ async function main() {
       silent: true,
       ignoreReturnCode: true
     }).catch(() => void 0);
-    try {
-      if (node && canInstallCli5(version4)) assertSupportedNode(node.stdout, version4);
-    } catch (error2) {
-      if (reports) await commentOnPullRequest(`Doc Detective didn't run, so there are no results for this commit. ${error2.message}`);
-      throw error2;
-    }
+    if (node && canInstallCli5(version4)) assertSupportedNode(node.stdout, version4);
     const cacheOn = getInput("cache").trim().toLowerCase() !== "false";
     const runtime = cacheOn ? await restoreRuntimeCache(version4, cwd, config, node?.stdout ?? "") : { version: version4 };
     const ios = !merge2 && shouldCacheIos({ cacheOn, version: version4, available: isFeatureAvailable(), platform: import_os6.default.platform(), roots }) ? await restoreIosCache(resolveCacheRoot({ cwd, config })) : void 0;
@@ -139093,12 +139088,7 @@ async function main() {
     if (restored) info("Comparing with the previous results from the cache.");
     const shardsDir = merge2 ? import_fs12.default.mkdtempSync(import_path10.default.join(runnerTemp, "doc-detective-shards-")) : "";
     if (merge2) {
-      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir }).catch(
-        async (error2) => {
-          if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
-          throw error2;
-        }
-      );
+      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir });
       info(`Downloaded the results of ${count} shard(s).`);
     }
     const args = merge2 ? buildMergeArgs({ version: runtime.version, config, folder: shardsDir, outputPath, failOn }) : [
@@ -139126,9 +139116,6 @@ async function main() {
       args,
       outputPath,
       cwd
-    }).catch(async (error2) => {
-      if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
-      throw error2;
     });
     setOutput("results", results);
     setOutput("comparison", results?.comparison ? JSON.stringify(results.comparison) : "");
@@ -139208,6 +139195,7 @@ ${status}`);
     else info(outcome.reason);
   } catch (error2) {
     setFailed(error2.message);
+    if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
   }
 }
 async function createIssue(results, summary2, mentions, prompt) {
