@@ -1,22 +1,27 @@
 import semver from "semver";
 
 // `engines.node` of doc-detective 5.2.1 and later. 5.0.0 to 5.2.0 took any
-// Node.js from 24.15.0, and the check uses this one range for every CLI 5. So
-// a `version` pinned to 5.0.0 through 5.2.0 gets a false warning on a Node.js
-// that pin supports, such as 24.15 through 24.22.0.
+// Node.js from 24.15.0, so an exact pin to one of those gets that range.
 const CLI_NODE_RANGE = "^24.22.1 || >=26.12.1";
+const EARLY_CLI_NODE_RANGE = ">=24.15.0";
 
 /**
- * A warning when the job's `node`, which `npx` runs Doc Detective with, is
+ * Throws when the job's `node`, which `npx` runs Doc Detective with, is
  * outside the range CLI 5 supports. The action itself runs on its own Node.js,
  * so this checks `node --version` output, not `process.version`. Unreadable
- * output gets none.
+ * output passes.
  */
-export function nodeVersionWarning(version: string): string | undefined {
+export function assertSupportedNode(version: string, cliVersion = "latest"): void {
   const shown = version.trim();
   const parsed = semver.coerce(shown);
-  if (!parsed || semver.satisfies(parsed, CLI_NODE_RANGE)) return undefined;
-  return `Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later, but this job runs ${shown}. Add \`actions/setup-node\` with \`node-version: 24\` or \`node-version: 26\`.`;
+  const pin = semver.valid(semver.clean(cliVersion));
+  const early = pin && semver.lt(pin, "5.2.1");
+  if (!parsed || semver.satisfies(parsed, early ? EARLY_CLI_NODE_RANGE : CLI_NODE_RANGE)) return;
+  const needs = early
+    ? "Doc Detective 5.0.0 through 5.2.0 need Node.js 24.15.0 or later"
+    : "Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later";
+  // Not `24` or `26`: setup-node can resolve those to an older release cached on the runner.
+  throw new Error(`${needs}, but this job runs ${shown}. Add \`actions/setup-node\` with \`node-version: ^24.22.1\` or \`node-version: ^26.12.1\`.`);
 }
 
 const COMPARATOR =

@@ -94120,11 +94120,15 @@ ${missing.join("\n")}
 // src/nodeVersion.ts
 var import_semver = __toESM(require_semver2());
 var CLI_NODE_RANGE = "^24.22.1 || >=26.12.1";
-function nodeVersionWarning(version4) {
+var EARLY_CLI_NODE_RANGE = ">=24.15.0";
+function assertSupportedNode(version4, cliVersion = "latest") {
   const shown = version4.trim();
   const parsed = import_semver.default.coerce(shown);
-  if (!parsed || import_semver.default.satisfies(parsed, CLI_NODE_RANGE)) return void 0;
-  return `Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later, but this job runs ${shown}. Add \`actions/setup-node\` with \`node-version: 24\` or \`node-version: 26\`.`;
+  const pin = import_semver.default.valid(import_semver.default.clean(cliVersion));
+  const early = pin && import_semver.default.lt(pin, "5.2.1");
+  if (!parsed || import_semver.default.satisfies(parsed, early ? EARLY_CLI_NODE_RANGE : CLI_NODE_RANGE)) return;
+  const needs = early ? "Doc Detective 5.0.0 through 5.2.0 need Node.js 24.15.0 or later" : "Doc Detective 5.2.1 and later need Node.js 24.22.1 or later on the 24 line, or Node.js 26.12.1 or later";
+  throw new Error(`${needs}, but this job runs ${shown}. Add \`actions/setup-node\` with \`node-version: ^24.22.1\` or \`node-version: ^26.12.1\`.`);
 }
 var COMPARATOR = /^(<=|>=|<|>|=|\^|~>?)?v?(\d+|x|\*)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?(?:-[\w.-]+)?(?:\+[\w.-]+)?$/i;
 function capsBelowFive([, op = "", major, minor = "0", patch = "0"]) {
@@ -139016,6 +139020,7 @@ var runId = process.env.GITHUB_RUN_ID;
 var runURL = `https://github.com/${repoOwner}/${repoName}/actions/runs/${runId}`;
 main();
 async function main() {
+  const reports = !getInput("shard").trim();
   try {
     if (import_os6.default.platform() === "linux") {
       warning(
@@ -139033,7 +139038,6 @@ async function main() {
     const failOn = parseFailOn(getInput("fail_on"));
     const compareTo = parseCompareTo(getInput("compare_to"), failOn);
     const { shard, merge: merge2 } = parseShardInputs(getInput("shard"), getInput("merge_shards"));
-    const reports = !shard;
     const label = shard || merge2 ? shardLabel(getInput("matrix"), getInput("shard_group").trim()) : "";
     const androidInput = getInput("android");
     const roots = scanRoots({ input, config, cwd });
@@ -139058,10 +139062,7 @@ async function main() {
       silent: true,
       ignoreReturnCode: true
     }).catch(() => void 0);
-    if (canInstallCli5(version4)) {
-      const nodeWarning = node && nodeVersionWarning(node.stdout);
-      if (nodeWarning) warning(nodeWarning);
-    }
+    if (node && canInstallCli5(version4)) assertSupportedNode(node.stdout, version4);
     const cacheOn = getInput("cache").trim().toLowerCase() !== "false";
     const runtime = cacheOn ? await restoreRuntimeCache(version4, cwd, config, node?.stdout ?? "") : { version: version4 };
     const ios = !merge2 && shouldCacheIos({ cacheOn, version: version4, available: isFeatureAvailable(), platform: import_os6.default.platform(), roots }) ? await restoreIosCache(resolveCacheRoot({ cwd, config })) : void 0;
@@ -139088,12 +139089,7 @@ async function main() {
     if (restored) info("Comparing with the previous results from the cache.");
     const shardsDir = merge2 ? import_fs12.default.mkdtempSync(import_path10.default.join(runnerTemp, "doc-detective-shards-")) : "";
     if (merge2) {
-      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir }).catch(
-        async (error2) => {
-          if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
-          throw error2;
-        }
-      );
+      const count = await downloadShardResults({ client: new DefaultArtifactClient(), label, dir: shardsDir });
       info(`Downloaded the results of ${count} shard(s).`);
     }
     const args = merge2 ? buildMergeArgs({ version: runtime.version, config, folder: shardsDir, outputPath, failOn }) : [
@@ -139121,9 +139117,6 @@ async function main() {
       args,
       outputPath,
       cwd
-    }).catch(async (error2) => {
-      if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
-      throw error2;
     });
     setOutput("results", results);
     setOutput("comparison", results?.comparison ? JSON.stringify(results.comparison) : "");
@@ -139203,6 +139196,7 @@ ${status}`);
     else info(outcome.reason);
   } catch (error2) {
     setFailed(error2.message);
+    if (reports) await commentOnPullRequest("Doc Detective didn't finish, so there are no results for this commit.");
   }
 }
 async function createIssue(results, summary2, mentions, prompt) {
